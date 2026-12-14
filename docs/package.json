@@ -23,7 +23,7 @@
 		"@astrojs/starlight": "0.43.2",
 		"astro": "7.4.13",
 		"sharp": "0.35.6",
-		"shiki": "4.6.0",
+		"shiki": "4.6.1",
 		"vite": "8.4.0"
 	}
 }
