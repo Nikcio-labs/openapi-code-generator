@@ -20,7 +20,7 @@
 		"check": "biome check --write"
 	},
 	"dependencies": {
-		"@astrojs/starlight": "0.43.2",
+		"@astrojs/starlight": "0.43.3",
 		"astro": "7.5.1",
 		"sharp": "0.35.6",
 		"shiki": "4.6.0",
