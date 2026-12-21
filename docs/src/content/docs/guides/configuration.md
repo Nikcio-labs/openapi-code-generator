@@ -28,16 +28,19 @@ OpenAPI Code Generator provides a rich set of options to customize the generated
 Controls the C# namespace for all generated types.
 
 **CLI:**
+
 ```bash
 openapi-codegen spec.yaml -o Models.cs -n MyApp.Api.Models
 ```
 
 **Library:**
+
 ```csharp
 new GeneratorOptions { Namespace = "MyApp.Api.Models" }
 ```
 
 **Output:**
+
 ```csharp
 namespace MyApp.Api.Models;
 ```
@@ -47,16 +50,19 @@ namespace MyApp.Api.Models;
 Prefixes every generated model type name with the given prefix. The prefix must start with a letter or underscore and can contain only letters, digits, or underscores.
 
 **CLI:**
+
 ```bash
 openapi-codegen spec.yaml -o Models.cs --model-prefix Api
 ```
 
 **Library:**
+
 ```csharp
 new GeneratorOptions { ModelPrefix = "Api" }
 ```
 
 **Output:**
+
 ```csharp
 public record ApiUser
 {
@@ -75,6 +81,7 @@ openapi-codegen spec.yaml -o Models.cs --include-schema User --include-schema Ad
 ```
 
 **Library:**
+
 ```csharp
 new GeneratorOptions
 {
@@ -91,6 +98,7 @@ When enabled, OpenAPI `description` fields are converted to XML doc comments on 
 **CLI:** Enabled by default. Disable with `--no-doc-comments`.
 
 **Example output with doc comments:**
+
 ```csharp
 /// <summary>
 /// A pet available in the store
@@ -106,6 +114,7 @@ public record Pet
 ```
 
 **Without doc comments:**
+
 ```csharp
 public record Pet
 {
@@ -146,12 +155,14 @@ When enabled, generated properties emit `[JsonPropertyName]` to match the OpenAP
 **CLI:** Enabled by default. Disable with `--omit-json-attributes`.
 
 **Default output:**
+
 ```csharp
 [JsonPropertyName("firstName")]
 public string? FirstName { get; init; }
 ```
 
 **Without attributes:**
+
 ```csharp
 public string? FirstName { get; init; }
 ```
@@ -165,11 +176,13 @@ Controls whether array types use `IReadOnlyList<T>` (immutable) or `List<T>` (mu
 **CLI:** Immutable by default. Use `--mutable-arrays` for `List<T>`.
 
 **Immutable (default):**
+
 ```csharp
 public IReadOnlyList<string> Tags { get; init; }
 ```
 
 **Mutable:**
+
 ```csharp
 public List<string> Tags { get; init; }
 ```
@@ -181,11 +194,13 @@ Controls whether dictionary types use `IReadOnlyDictionary<string, T>` or `Dicti
 **CLI:** Immutable by default. Use `--mutable-dictionaries` for mutable.
 
 **Immutable (default):**
+
 ```csharp
 public IReadOnlyDictionary<string, object> Metadata { get; init; }
 ```
 
 **Mutable:**
+
 ```csharp
 public Dictionary<string, object> Metadata { get; init; }
 ```
@@ -197,11 +212,13 @@ Controls whether primitive component aliases are emitted as wrapper structs or i
 **CLI:** Wrapper aliases by default. Use `--inline-type-aliases` to inline them.
 
 **Library:**
+
 ```csharp
 new GeneratorOptions { InlinePrimitiveTypeAliases = true }
 ```
 
 **Default output:**
+
 ```csharp
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -237,6 +254,7 @@ public readonly record struct AlertCreatedAt(DateTimeOffset Value) : IOpenApiGen
 ```
 
 **Inline output:**
+
 ```csharp
 [JsonPropertyName("createdAt")]
 public required DateTimeOffset CreatedAt { get; init; }
@@ -249,11 +267,13 @@ When enabled, OpenAPI constraints are emitted as validation attributes on the ge
 **CLI:** Enabled by default. Disable with `--no-validation-attributes`.
 
 **Library:**
+
 ```csharp
 new GeneratorOptions { EmitValidationAttributes = false }
 ```
 
 **Default output:**
+
 ```csharp
 [StringLength(100, MinimumLength = 1)]
 [JsonPropertyName("name")]
@@ -261,6 +281,7 @@ public required string Name { get; init; }
 ```
 
 **Without validation attributes:**
+
 ```csharp
 [JsonPropertyName("name")]
 public required string Name { get; init; }
@@ -273,11 +294,13 @@ When enabled, schemas and properties marked as `deprecated: true` in the OpenAPI
 **CLI:** Enabled by default. Disable with `--no-deprecated-attributes`.
 
 **Library:**
+
 ```csharp
 new GeneratorOptions { EmitObsoleteAttribute = false }
 ```
 
 **Default output:**
+
 ```csharp
 [Obsolete]
 public record LegacyPet
@@ -287,6 +310,7 @@ public record LegacyPet
 ```
 
 **Without deprecated attributes:**
+
 ```csharp
 public record LegacyPet
 {
