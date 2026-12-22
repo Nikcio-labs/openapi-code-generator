@@ -15,10 +15,10 @@ internal static class GenerationPlanner
         var initialSchemas = new Dictionary<string, IOpenApiSchema>(schemas, StringComparer.Ordinal);
         Dictionary<string, string> initialTypeNames = NameCollisionResolver.ResolveTypeNames(initialSchemas.Keys, options.ModelPrefix);
         InlineObjectHoistResult hoistResult = InlineObjectHoister.Hoist(initialSchemas, initialTypeNames);
-        var typeResolver = new TypeResolver(options, hoistResult.Schemas, hoistResult.InlineObjectTypes);
+        var typeResolver = new TypeResolver(options, hoistResult.Schemas, hoistResult.InlineObjectTypes, hoistResult.TypeNames);
         var knownSchemas = new HashSet<IOpenApiSchema>(hoistResult.Schemas.Values, ReferenceEqualityComparer.Instance);
         InlineEnumPlan inlineEnums = InlineEnumResolver.Resolve(hoistResult.Schemas, knownSchemas, hoistResult.TypeNames, options);
-        HashSet<string> enumTypeNames = CollectEnumTypeNames(hoistResult.Schemas, inlineEnums.Map, options.ModelPrefix);
+        HashSet<string> enumTypeNames = CollectEnumTypeNames(hoistResult.Schemas, inlineEnums.Map, hoistResult.TypeNames);
         FeatureFlags flags = DetectFeatures(options, hoistResult.Schemas, typeResolver, knownSchemas, inlineEnums.Map);
 
         return new GenerationPlan
@@ -40,7 +40,7 @@ internal static class GenerationPlanner
     private static HashSet<string> CollectEnumTypeNames(
         IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
         IReadOnlyDictionary<(string SchemaName, string PropertyName), string> inlineEnumMap,
-        string? modelPrefix)
+        IReadOnlyDictionary<string, string> typeNames)
     {
         var enumTypeNames = new HashSet<string>(StringComparer.Ordinal);
 
@@ -48,7 +48,7 @@ internal static class GenerationPlanner
         {
             if (SchemaClassifier.IsEnum(schema))
             {
-                enumTypeNames.Add(NameHelper.ToTypeName(name, modelPrefix));
+                enumTypeNames.Add(typeNames[name]);
             }
         }
 

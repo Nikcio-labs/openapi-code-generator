@@ -2421,6 +2421,142 @@ public class CSharpSchemaGeneratorTests
     }
 
     [Fact]
+    public async Task Generate_FromText_ReferenceToCollisionDifferentiatedSchema_RoundTripsWithSystemTextJsonDefaults()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.0.3",
+                            "info": { "title": "Collision Reference Test", "version": "1.0.0" },
+                            "components": {
+                                "schemas": {
+                                    "foo": {
+                                        "type": "object",
+                                        "properties": {
+                                            "a": { "type": "string" }
+                                        }
+                                    },
+                                    "Foo": {
+                                        "type": "object",
+                                        "properties": {
+                                            "b": { "type": "string" }
+                                        }
+                                    },
+                                    "Holder": {
+                                        "type": "object",
+                                        "properties": {
+                                            "target": { "$ref": "#/components/schemas/foo" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public partial record FooLowercase", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public partial record Foo", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public FooLowercase? Target { get; init; }", generatedCode, StringComparison.Ordinal);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+                using System.Text.Json;
+                using GeneratedModels;
+
+                Holder? holder = JsonSerializer.Deserialize<Holder>("{\"target\":{\"a\":\"hello\"}}");
+                Console.WriteLine(holder?.Target is null ? "<null>" : holder.Target.GetType().Name);
+                Console.WriteLine(holder?.Target?.A ?? "<null>");
+                Console.WriteLine(JsonSerializer.Serialize(holder));
+                """);
+
+        Assert.Equal("FooLowercase", lines[^3]);
+        Assert.Equal("hello", lines[^2]);
+        Assert.Equal("{\"target\":{\"a\":\"hello\"}}", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_CollisionDifferentiatedReferencesInAllOfAndUnions_CompileWithWarningsAsErrors()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.0.3",
+                            "info": { "title": "Collision Composition Test", "version": "1.0.0" },
+                            "components": {
+                                "schemas": {
+                                    "foo": {
+                                        "type": "object",
+                                        "required": ["kind"],
+                                        "properties": {
+                                            "kind": { "type": "string" },
+                                            "a": { "type": "string" }
+                                        }
+                                    },
+                                    "Foo": {
+                                        "type": "object",
+                                        "required": ["kind"],
+                                        "properties": {
+                                            "kind": { "type": "string" },
+                                            "b": { "type": "string" }
+                                        }
+                                    },
+                                    "Derived": {
+                                        "allOf": [
+                                            { "$ref": "#/components/schemas/foo" },
+                                            {
+                                                "type": "object",
+                                                "properties": {
+                                                    "extra": { "type": "string" }
+                                                }
+                                            }
+                                        ]
+                                    },
+                                    "Shape": {
+                                        "oneOf": [
+                                            { "$ref": "#/components/schemas/foo" },
+                                            { "$ref": "#/components/schemas/Foo" }
+                                        ],
+                                        "discriminator": {
+                                            "propertyName": "kind",
+                                            "mapping": {
+                                                "lower": "#/components/schemas/foo",
+                                                "upper": "#/components/schemas/Foo"
+                                            }
+                                        }
+                                    },
+                                    "Choice": {
+                                        "oneOf": [
+                                            { "$ref": "#/components/schemas/foo" },
+                                            { "$ref": "#/components/schemas/Foo" }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public partial record Derived : FooLowercase", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[JsonDerivedType(typeof(FooLowercase), \"lower\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[JsonDerivedType(typeof(Foo), \"upper\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("Union of: FooLowercase | Foo", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
     public async Task Generate_FromText_InlineObject_CompilesWithoutImplicitUsings()
     {
         const string spec = """

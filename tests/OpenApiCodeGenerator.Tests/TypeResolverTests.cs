@@ -303,6 +303,46 @@ public class TypeResolverTests
     }
 
     [Fact]
+    public void Resolve_Reference_UsesResolvedTypeNameMap()
+    {
+        var resolver = new TypeResolver(
+            new GeneratorOptions(),
+            new Dictionary<string, IOpenApiSchema>(),
+            null,
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["foo"] = "FooLowercase"
+            });
+
+        Assert.Equal("FooLowercase", resolver.Resolve(new OpenApiSchemaReference("foo")));
+        Assert.Equal("FooLowercase?", resolver.ResolveWithNullability(new OpenApiSchemaReference("foo"), isRequired: false));
+    }
+
+    [Fact]
+    public void Resolve_ReferenceToTypeAlias_WithInlineOptionAndResolvedTypeNameMap_ReturnsUnderlyingType()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["foo"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "date-time"
+            }
+        };
+
+        var resolver = new TypeResolver(
+            new GeneratorOptions { InlinePrimitiveTypeAliases = true },
+            schemas,
+            null,
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["foo"] = "FooLowercase"
+            });
+
+        Assert.Equal("DateTimeOffset", resolver.Resolve(new OpenApiSchemaReference("foo")));
+    }
+
+    [Fact]
     public void Resolve_ReferenceToTypeAlias_WithInlineOption_ReturnsUnderlyingType()
     {
         var schemas = new Dictionary<string, IOpenApiSchema>
