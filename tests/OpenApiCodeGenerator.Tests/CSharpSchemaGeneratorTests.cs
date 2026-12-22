@@ -1527,6 +1527,78 @@ public class CSharpSchemaGeneratorTests
     }
 
     [Fact]
+    public async Task Generate_FromText_AllOfStringAliasWithDefault_EmitsWrapperAndCompiles()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.0.3",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Tag": { "type": "string" },
+                                    "Thing": {
+                                        "type": "object",
+                                        "properties": {
+                                            "tagValue": {
+                                                "allOf": [{ "$ref": "#/components/schemas/Tag" }],
+                                                "default": "hello"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public Tag TagValue { get; init; } = Tag.Create(\"hello\");", generatedCode, StringComparison.Ordinal);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_RefUuidAliasWithSiblingDefault_EmitsWrapperAndCompiles()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "ShortId": { "type": "string", "format": "uuid" },
+                                    "Holder": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "$ref": "#/components/schemas/ShortId",
+                                                "default": "550e8400-e29b-41d4-a716-446655440000"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public ShortId Id { get; init; } = ShortId.Create(Guid.Parse(\"550e8400-e29b-41d4-a716-446655440000\"));", generatedCode, StringComparison.Ordinal);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
     public void Generate_ComprehensiveApi_ProducesValidCSharpStructure()
     {
         var generator = new CSharpSchemaGenerator(new GeneratorOptions
