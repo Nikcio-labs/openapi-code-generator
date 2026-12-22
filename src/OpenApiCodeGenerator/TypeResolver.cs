@@ -53,7 +53,7 @@ internal class TypeResolver
 
     public bool UsesGenericTypeAliasJsonConverter(IOpenApiSchema schema)
     {
-        return SchemaClassifier.IsTypeAlias(schema) && !IsBinaryStreamPropertyType(schema);
+        return SchemaClassifier.IsTypeAlias(schema, _allSchemas) && !IsBinaryStreamPropertyType(schema);
     }
 
     public bool IsBinaryStreamPropertyType(IOpenApiSchema schema)
@@ -226,12 +226,25 @@ internal class TypeResolver
         }
 
         OpenApiSchemaReference? refSchema = schema.AllOf!.OfType<OpenApiSchemaReference>().FirstOrDefault();
-        if (refSchema != null)
+        if (refSchema is null)
         {
-            return ResolveReferenceType(refSchema.Reference.Id, nullable);
+            return "object";
         }
 
-        return "object";
+        if (refSchema.Reference?.Id is { } referenceId &&
+            _allSchemas.TryGetValue(referenceId, out IOpenApiSchema? referencedSchema) &&
+            SchemaClassifier.IsTypeAlias(referencedSchema, _allSchemas))
+        {
+            string underlyingType = ResolveUnderlyingType(referencedSchema);
+            if (nullable && !underlyingType.EndsWith('?'))
+            {
+                underlyingType += "?";
+            }
+
+            return underlyingType;
+        }
+
+        return ResolveReferenceType(refSchema.Reference?.Id, nullable);
     }
 
     private string ResolveReferenceType(string? referenceId, bool nullable)
@@ -244,7 +257,7 @@ internal class TypeResolver
 
         if (_options.InlinePrimitiveTypeAliases &&
             _allSchemas.TryGetValue(referenceId, out IOpenApiSchema? referencedSchema) &&
-            SchemaClassifier.IsTypeAlias(referencedSchema))
+            SchemaClassifier.IsTypeAlias(referencedSchema, _allSchemas))
         {
             string inlineType = ResolveUnderlyingType(referencedSchema);
             if (nullable && !inlineType.EndsWith('?'))
