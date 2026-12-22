@@ -401,11 +401,19 @@ public class CSharpSchemaGeneratorTests
                 "schemas": {
                   "Circle": {
                     "type": "object",
-                    "properties": { "radius": { "type": "number" } }
+                    "required": ["kind\"Name"],
+                    "properties": {
+                      "radius": { "type": "number" },
+                      "kind\"Name": { "type": "string" }
+                    }
                   },
                   "Rectangle": {
                     "type": "object",
-                    "properties": { "width": { "type": "number" } }
+                    "required": ["kind\"Name"],
+                    "properties": {
+                      "width": { "type": "number" },
+                      "kind\"Name": { "type": "string" }
+                    }
                   },
                   "Shape": {
                     "oneOf": [
@@ -451,11 +459,19 @@ public class CSharpSchemaGeneratorTests
                 "schemas": {
                   "Circle": {
                     "type": "object",
-                    "properties": { "radius": { "type": "number" } }
+                    "required": ["kind\\Name\nLine"],
+                    "properties": {
+                      "radius": { "type": "number" },
+                      "kind\\Name\nLine": { "type": "string" }
+                    }
                   },
                   "Rectangle": {
                     "type": "object",
-                    "properties": { "width": { "type": "number" } }
+                    "required": ["kind\\Name\nLine"],
+                    "properties": {
+                      "width": { "type": "number" },
+                      "kind\\Name\nLine": { "type": "string" }
+                    }
                   },
                   "Shape": {
                     "oneOf": [
