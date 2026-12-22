@@ -45,13 +45,14 @@ internal class CSharpCodeEmitter
                 _writer,
                 plan.TypeResolver,
                 plan.Schemas,
+                plan.TypeNames,
                 plan.KnownSchemas,
                 plan.InlineEnums.Map,
                 _docComments,
                 validationAttributes,
                 defaultValues);
             _typeAliases = new TypeAliasEmitter(plan.Options, _writer, plan.TypeResolver, _docComments);
-            _unions = new UnionEmitter(plan.Options, _writer, _docComments);
+            _unions = new UnionEmitter(plan.Options, _writer, plan.TypeNames, _docComments);
         }
 
         public string Render()
