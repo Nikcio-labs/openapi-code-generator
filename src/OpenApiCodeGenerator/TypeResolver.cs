@@ -225,10 +225,10 @@ internal class TypeResolver
             return nullable ? inlineTypeName + "?" : inlineTypeName;
         }
 
-        OpenApiSchemaReference? refSchema = schema.AllOf!.OfType<OpenApiSchemaReference>().FirstOrDefault();
-        if (refSchema != null)
+        List<OpenApiSchemaReference> references = [.. schema.AllOf!.OfType<OpenApiSchemaReference>()];
+        if (references.Count == 1)
         {
-            return ResolveReferenceType(refSchema.Reference.Id, nullable);
+            return ResolveReferenceType(references[0].Reference.Id, nullable);
         }
 
         return "object";

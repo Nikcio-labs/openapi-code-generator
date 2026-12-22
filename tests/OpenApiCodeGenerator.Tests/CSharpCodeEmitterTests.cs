@@ -20,6 +20,13 @@ public class CSharpCodeEmitterTests
         return emitter.Emit();
     }
 
+    private static string GetTypeSection(string code, string declaration)
+    {
+        int start = code.IndexOf(declaration, StringComparison.Ordinal);
+        int end = code.IndexOf("\npublic ", start + declaration.Length, StringComparison.Ordinal);
+        return end >= 0 ? code[start..end] : code[start..];
+    }
+
     #region Record Generation
 
     [Fact]
@@ -547,6 +554,162 @@ public class CSharpCodeEmitterTests
 
         Assert.Contains("public required bool Indoor { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("public bool? Declawed { get; init; }", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_AllOfWithMultipleRefs_MergesAdditionalReferenceProperties()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["A"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "first" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["first"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["B"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "second" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["second"] = new OpenApiSchema { Type = JsonSchemaType.Integer }
+                }
+            },
+            ["AB"] = new OpenApiSchema
+            {
+                AllOf =
+                [
+                    new OpenApiSchemaReference("A"),
+                    new OpenApiSchemaReference("B")
+                ]
+            }
+        };
+
+        string result = Generate(schemas);
+
+        string abBody = GetTypeSection(result, "public partial record Ab");
+
+        Assert.Contains("public partial record Ab : A", abBody, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"second\")]", abBody, StringComparison.Ordinal);
+        Assert.Contains("public required int Second { get; init; }", abBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("First", abBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_AllOfWithNestedRefsAndInlineMember_MergesRecursively()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["A"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "first" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["first"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["C"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "third" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["third"] = new OpenApiSchema { Type = JsonSchemaType.Boolean }
+                }
+            },
+            ["B"] = new OpenApiSchema
+            {
+                AllOf =
+                [
+                    new OpenApiSchemaReference("C"),
+                    new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Object,
+                        Required = new HashSet<string> { "fourth" },
+                        Properties = new Dictionary<string, IOpenApiSchema>
+                        {
+                            ["fourth"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                            ["fifth"] = new OpenApiSchema { Type = JsonSchemaType.Integer }
+                        }
+                    }
+                ]
+            },
+            ["AB"] = new OpenApiSchema
+            {
+                AllOf =
+                [
+                    new OpenApiSchemaReference("A"),
+                    new OpenApiSchemaReference("B")
+                ]
+            }
+        };
+
+        string result = Generate(schemas);
+
+        string abBody = GetTypeSection(result, "public partial record Ab");
+
+        Assert.Contains("public partial record Ab : A", abBody, StringComparison.Ordinal);
+        Assert.Contains("public required bool Third { get; init; }", abBody, StringComparison.Ordinal);
+        Assert.Contains("public required string Fourth { get; init; }", abBody, StringComparison.Ordinal);
+        Assert.Contains("public int? Fifth { get; init; }", abBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("First", abBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_InlineAllOfWithMultipleRefs_HoistsRecordWithMergedProperties()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["A"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "first" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["first"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["B"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "second" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["second"] = new OpenApiSchema { Type = JsonSchemaType.Integer }
+                }
+            },
+            ["Container"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "item" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["item"] = new OpenApiSchema
+                    {
+                        AllOf =
+                        [
+                            new OpenApiSchemaReference("A"),
+                            new OpenApiSchemaReference("B")
+                        ]
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public partial record ContainerItem : A", result, StringComparison.Ordinal);
+        Assert.Contains("public required ContainerItem Item { get; init; }", result, StringComparison.Ordinal);
+
+        string itemBody = GetTypeSection(result, "public partial record ContainerItem");
+
+        Assert.Contains("public required int Second { get; init; }", itemBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("First", itemBody, StringComparison.Ordinal);
     }
 
     #endregion

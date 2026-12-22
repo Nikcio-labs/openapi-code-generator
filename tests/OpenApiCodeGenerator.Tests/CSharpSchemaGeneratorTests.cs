@@ -2628,6 +2628,56 @@ public class CSharpSchemaGeneratorTests
     }
 
     [Fact]
+    public async Task Generate_FromText_AllOfWithMultipleRefs_RoundTripsWithSystemTextJsonDefaults()
+    {
+        const string spec = """
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "t", "version": "1" },
+              "components": {
+                "schemas": {
+                  "A": { "type": "object", "required": ["first"], "properties": { "first": { "type": "string" } } },
+                  "B": { "type": "object", "required": ["second"], "properties": { "second": { "type": "integer" } } },
+                  "AB": { "allOf": [{ "$ref": "#/components/schemas/A" }, { "$ref": "#/components/schemas/B" }] }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        int abStart = generatedCode.IndexOf("public partial record Ab", StringComparison.Ordinal);
+        int abEnd = generatedCode.IndexOf("\npublic ", abStart + 1, StringComparison.Ordinal);
+        string abBody = abEnd >= 0 ? generatedCode[abStart..abEnd] : generatedCode[abStart..];
+
+        Assert.Contains("public partial record Ab : A", abBody, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"second\")]", abBody, StringComparison.Ordinal);
+        Assert.Contains("public required int Second { get; init; }", abBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("First", abBody, StringComparison.Ordinal);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+                using System.Text.Json;
+                using GeneratedModels;
+
+                Ab? ab = JsonSerializer.Deserialize<Ab>("{\"first\":\"x\",\"second\":42}");
+                Console.WriteLine($"{ab?.First}|{ab?.Second}");
+                using JsonDocument serialized = JsonDocument.Parse(JsonSerializer.Serialize(ab));
+                Console.WriteLine($"{serialized.RootElement.GetProperty("first").GetString()}|{serialized.RootElement.GetProperty("second").GetInt32()}");
+                """);
+
+        Assert.Equal("x|42", lines[^2]);
+        Assert.Equal("x|42", lines[^1]);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
     public async Task Generate_FromText_EmptyObjectProperty_RoundTripsAsDictionary()
     {
         const string spec = """
