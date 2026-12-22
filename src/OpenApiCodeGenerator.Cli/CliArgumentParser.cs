@@ -71,16 +71,6 @@ internal static class CliArgumentParser
             return new CliParseResult { ExitCode = 1, WriteUsage = true };
         }
 
-        if (args.Contains("--help") || args.Contains("-h"))
-        {
-            return new CliParseResult { ExitCode = 0, WriteUsage = true };
-        }
-
-        if (args.Contains("--version") || args.Contains("-v"))
-        {
-            return new CliParseResult { ExitCode = 0, WriteVersion = true };
-        }
-
         string? inputPath = null;
         string? outputPath = null;
         string namespaceName = "GeneratedModels";
@@ -96,13 +86,46 @@ internal static class CliArgumentParser
         bool inlinePrimitiveTypeAliases = false;
         bool emitValidationAttributes = true;
         bool emitObsoleteAttribute = true;
+        bool endOfOptions = false;
 
         for (int i = 0; i < args.Length; i++)
         {
             try
             {
+                if (!endOfOptions && args[i] == "--")
+                {
+                    endOfOptions = true;
+                    continue;
+                }
+
+                if (endOfOptions)
+                {
+                    if (inputPath == null)
+                    {
+                        inputPath = args[i];
+                    }
+                    else if (outputPath == null)
+                    {
+                        outputPath = args[i];
+                    }
+                    else
+                    {
+                        return new CliParseResult
+                        {
+                            ExitCode = 1,
+                            ErrorMessage = $"Unknown argument: {args[i]}",
+                        };
+                    }
+
+                    continue;
+                }
+
                 switch (args[i])
                 {
+                    case "--help" or "-h":
+                        return new CliParseResult { ExitCode = 0, WriteUsage = true };
+                    case "--version" or "-v":
+                        return new CliParseResult { ExitCode = 0, WriteVersion = true };
                     case "--input" or "-i":
                         inputPath = GetNextArg(args, ref i, "--input");
                         break;
