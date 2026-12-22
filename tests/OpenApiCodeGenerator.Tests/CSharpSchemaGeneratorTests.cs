@@ -284,7 +284,7 @@ public class CSharpSchemaGeneratorTests
 
         string result = generator.GenerateFromStream(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(openApi)));
 
-        Assert.DoesNotContain("[JsonPropertyName(", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Text.Json.Serialization.JsonPropertyName(", result, StringComparison.Ordinal);
 
         string[] lines = await GetSerializationLinesAsync(
             result,
@@ -320,10 +320,10 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromFile(GetFixturePath("comprehensive-api.json"));
 
-        Assert.Contains("public required DateTimeOffset DateTime { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("public required DateOnly Date { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("public required Guid Uuid { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("public required Uri Uri { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.DateTimeOffset DateTime { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.DateOnly Date { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.Guid Uuid { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.Uri Uri { get; init; }", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -352,8 +352,8 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromFile(GetFixturePath("comprehensive-api.json"));
 
-        Assert.Contains("public required IReadOnlyList<string> StringArray { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("public required IReadOnlyList<int> IntArray { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.Collections.Generic.IReadOnlyList<string> StringArray { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.Collections.Generic.IReadOnlyList<int> IntArray { get; init; }", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -366,7 +366,7 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromFile(GetFixturePath("comprehensive-api.json"));
 
-        Assert.Contains("[JsonConverter(typeof(JsonStringEnumConverter<UserStatus>))]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonConverter(typeof(global::System.Text.Json.Serialization.JsonStringEnumConverter<UserStatus>))]", result, StringComparison.Ordinal);
         Assert.Contains("public enum UserStatus", result, StringComparison.Ordinal);
         Assert.Contains("Active", result, StringComparison.Ordinal);
         Assert.Contains("Inactive", result, StringComparison.Ordinal);
@@ -385,10 +385,10 @@ public class CSharpSchemaGeneratorTests
         string result = generator.GenerateFromFile(GetFixturePath("comprehensive-api.json"));
 
         Assert.Contains("public abstract partial record Shape", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Circle), \"circle\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Triangle), \"triangle\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonPolymorphic(TypeDiscriminatorPropertyName = \"shapeType\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Circle), \"circle\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Triangle), \"triangle\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPolymorphic(TypeDiscriminatorPropertyName = \"shapeType\")]", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -441,9 +441,9 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromText(spec);
 
-        Assert.Contains("[JsonDerivedType(typeof(Circle), \"circle\\\"kind\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\\\"Name\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Circle), \"circle\\\"kind\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\\\"Name\")]", result, StringComparison.Ordinal);
 
         await AssertGeneratedCodeCompilesAsync(result, implicitUsings: true);
         await AssertGeneratedCodeCompilesAsync(result, implicitUsings: false);
@@ -499,9 +499,9 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromText(spec);
 
-        Assert.Contains("[JsonDerivedType(typeof(Circle), \"circle\\\\kind\\nnew\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\\\\Name\\nLine\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Circle), \"circle\\\\kind\\nnew\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\\\\Name\\nLine\")]", result, StringComparison.Ordinal);
 
         await AssertGeneratedCodeCompilesAsync(result, implicitUsings: true);
         await AssertGeneratedCodeCompilesAsync(result, implicitUsings: false);
@@ -517,8 +517,8 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromFile(GetFixturePath("comprehensive-api.json"));
 
-        Assert.Contains("[JsonConverter(typeof(OpenApiGeneratedTypeAliasJsonConverter<ObjectId, Guid>))]", result, StringComparison.Ordinal);
-        Assert.Contains("public readonly partial record struct ObjectId(Guid Value) : IOpenApiGeneratedTypeAlias<ObjectId, Guid>", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonConverter(typeof(OpenApiGeneratedTypeAliasJsonConverter<ObjectId, global::System.Guid>))]", result, StringComparison.Ordinal);
+        Assert.Contains("public readonly partial record struct ObjectId(global::System.Guid Value) : IOpenApiGeneratedTypeAlias<ObjectId, global::System.Guid>", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -724,9 +724,9 @@ public class CSharpSchemaGeneratorTests
 
         string generatedCode = generator.GenerateFromText(spec);
 
-        Assert.Contains("[JsonConverter(typeof(JsonStringEnumConverter<MessageType>))]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonConverter(typeof(global::System.Text.Json.Serialization.JsonStringEnumConverter<MessageType>))]", generatedCode, StringComparison.Ordinal);
         Assert.Contains("public enum MessageType", generatedCode, StringComparison.Ordinal);
-        Assert.Contains("[JsonStringEnumMemberName(\"info\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonStringEnumMemberName(\"info\")]", generatedCode, StringComparison.Ordinal);
         Assert.Contains("public required MessageType MessageType { get; init; }", generatedCode, StringComparison.Ordinal);
     }
 
@@ -1522,8 +1522,8 @@ public class CSharpSchemaGeneratorTests
 
         string result = generator.GenerateFromText(spec);
 
-        Assert.DoesNotContain("public record struct AlertCreatedAt(DateTimeOffset Value)", result, StringComparison.Ordinal);
-        Assert.Contains("public required DateTimeOffset CreatedAt { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public record struct AlertCreatedAt(global::System.DateTimeOffset Value)", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.DateTimeOffset CreatedAt { get; init; }", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1618,7 +1618,7 @@ public class CSharpSchemaGeneratorTests
 
         Assert.Contains("global::System.Xml.XmlConvert.ToTimeSpan(\"PT30S\")", result, StringComparison.Ordinal);
         Assert.Contains("global::System.Xml.XmlConvert.ToTimeSpan(\"P1D\")", result, StringComparison.Ordinal);
-        Assert.Contains("Convert.FromBase64String(\"aGVsbG8=\")", result, StringComparison.Ordinal);
+        Assert.Contains("global::System.Convert.FromBase64String(\"aGVsbG8=\")", result, StringComparison.Ordinal);
         Assert.Contains("= \"a@b.com\";", result, StringComparison.Ordinal);
         Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
 
@@ -1814,7 +1814,7 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromFile(GetFixturePath("umbraco-management-api.json"));
 
-        Assert.Contains("public required Guid Id { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.Guid Id { get; init; }", result, StringComparison.Ordinal);
 
         Assert.Contains("public required ContentTypeReferenceModel ContentType { get; init; }", result, StringComparison.Ordinal);
     }
@@ -1970,7 +1970,7 @@ public class CSharpSchemaGeneratorTests
 
         string result = generator.GenerateFromText(spec);
 
-        Assert.Contains("List<string>", result, StringComparison.Ordinal);
+        Assert.Contains("global::System.Collections.Generic.List<string>", result, StringComparison.Ordinal);
         Assert.DoesNotContain("IReadOnlyList", result, StringComparison.Ordinal);
     }
 
@@ -2254,7 +2254,7 @@ public class CSharpSchemaGeneratorTests
         string generatedCode = generator.GenerateFromText(spec);
 
         Assert.Contains("public partial record RepositoryWebhooks", generatedCode, StringComparison.Ordinal);
-        Assert.Contains("public required IReadOnlyList<RepositoryWebhooks> Webhooks { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.Collections.Generic.IReadOnlyList<RepositoryWebhooks> Webhooks { get; init; }", generatedCode, StringComparison.Ordinal);
 
         string[] lines = await GetSerializationLinesAsync(generatedCode, """
                 using System.Text.Json;
@@ -2563,8 +2563,8 @@ public class CSharpSchemaGeneratorTests
         string generatedCode = generator.GenerateFromText(spec);
 
         Assert.Contains("public abstract partial record IntegrationOwner", generatedCode, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(SimpleUser), \"SimpleUser\")]", generatedCode, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Enterprise), \"Enterprise\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(SimpleUser), \"SimpleUser\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Enterprise), \"Enterprise\")]", generatedCode, StringComparison.Ordinal);
         Assert.Contains("public required IntegrationOwner Owner { get; init; }", generatedCode, StringComparison.Ordinal);
         Assert.DoesNotContain("public required object Owner", generatedCode, StringComparison.Ordinal);
 
@@ -2659,7 +2659,7 @@ public class CSharpSchemaGeneratorTests
 
         string generatedCode = generator.GenerateFromText(spec);
 
-        Assert.Contains("public required IReadOnlyDictionary<string, object?> Payload { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.Collections.Generic.IReadOnlyDictionary<string, object?> Payload { get; init; }", generatedCode, StringComparison.Ordinal);
 
         string[] lines = await GetSerializationLinesAsync(generatedCode, """
                 using System.Text.Json;
@@ -2772,7 +2772,7 @@ public class CSharpSchemaGeneratorTests
 
         Assert.Contains("public string? Name { get; init; }", baseSection, StringComparison.Ordinal);
         Assert.DoesNotContain("new required", baseSection, StringComparison.Ordinal);
-        Assert.Contains("[JsonPropertyName(\"name\")]", derivedBody, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPropertyName(\"name\")]", derivedBody, StringComparison.Ordinal);
         Assert.Contains("public new required string Name { get; init; }", derivedBody, StringComparison.Ordinal);
 
         await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
@@ -2876,7 +2876,7 @@ public class CSharpSchemaGeneratorTests
         string derivedBody = derivedSection[..(derivedSection.IndexOf('}', StringComparison.Ordinal) + 1)];
 
         Assert.Contains("public string? Name { get; init; }", baseSection, StringComparison.Ordinal);
-        Assert.Contains("[JsonPropertyName(\"name\")]", derivedBody, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPropertyName(\"name\")]", derivedBody, StringComparison.Ordinal);
         Assert.Contains("public new required int Name { get; init; }", derivedBody, StringComparison.Ordinal);
 
         await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
@@ -3081,7 +3081,7 @@ public class CSharpSchemaGeneratorTests
         string result = generator.GenerateFromText(spec);
 
         Assert.Contains("public partial record TreeNode", result, StringComparison.Ordinal);
-        Assert.Contains("IReadOnlyList<TreeNode>", result, StringComparison.Ordinal);
+        Assert.Contains("global::System.Collections.Generic.IReadOnlyList<TreeNode>", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3462,7 +3462,7 @@ public class CSharpSchemaGeneratorTests
         var generator = new CSharpSchemaGenerator();
         string result = generator.GenerateFromText(spec);
 
-        Assert.Contains("[Obsolete]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Obsolete]", result, StringComparison.Ordinal);
         Assert.Contains("public partial record OldModel", result, StringComparison.Ordinal);
     }
 
@@ -3491,7 +3491,7 @@ public class CSharpSchemaGeneratorTests
         var generator = new CSharpSchemaGenerator();
         string result = generator.GenerateFromText(spec);
 
-        Assert.Contains("[Obsolete]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Obsolete]", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3568,9 +3568,9 @@ public class CSharpSchemaGeneratorTests
         var generator = new CSharpSchemaGenerator();
         string result = generator.GenerateFromText(spec);
 
-        Assert.Contains("[Obsolete]", result, StringComparison.Ordinal);
-        Assert.Contains("IReadOnlyList<OldThing>", result, StringComparison.Ordinal);
-        Assert.Contains("IReadOnlyDictionary<string, OldThing>", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Obsolete]", result, StringComparison.Ordinal);
+        Assert.Contains("global::System.Collections.Generic.IReadOnlyList<OldThing>", result, StringComparison.Ordinal);
+        Assert.Contains("global::System.Collections.Generic.IReadOnlyDictionary<string, OldThing>", result, StringComparison.Ordinal);
 
         await AssertGeneratedCodeCompilesAsync(result, implicitUsings: true, treatWarningsAsErrors: true);
         await AssertGeneratedCodeCompilesAsync(result, implicitUsings: false, treatWarningsAsErrors: true);
@@ -3608,7 +3608,7 @@ public class CSharpSchemaGeneratorTests
         });
         string generatedCode = generator.GenerateFromText(spec);
 
-        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamJsonConverter : JsonConverter<Stream>", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamJsonConverter : global::System.Text.Json.Serialization.JsonConverter<global::System.IO.Stream>", generatedCode, StringComparison.Ordinal);
         Assert.Contains("public readonly partial record struct OpenApiGeneratedBinaryStreamJsonConverter2(int Value)", generatedCode, StringComparison.Ordinal);
         await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
         await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
@@ -3680,8 +3680,218 @@ public class CSharpSchemaGeneratorTests
         });
         string generatedCode = generator.GenerateFromText(spec);
 
-        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamJsonConverter : JsonConverter<Stream>", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamJsonConverter : global::System.Text.Json.Serialization.JsonConverter<global::System.IO.Stream>", generatedCode, StringComparison.Ordinal);
         Assert.Contains("public readonly partial record struct OpenApiGeneratedBinaryStreamJsonConverter2(int Value)", generatedCode, StringComparison.Ordinal);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    #endregion
+
+    #region Framework Type Name Shadowing
+
+    [Fact]
+    public async Task Generate_FromText_GuidSchemaWithUuidDefault_UsesSystemGuid()
+    {
+        const string spec = """
+            {
+              "openapi": "3.0.3",
+              "info": { "title": "T", "version": "1" },
+              "components": {
+                "schemas": {
+                  "Guid": {
+                    "type": "object",
+                    "properties": { "x": { "type": "string" } }
+                  },
+                  "Holder": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "default": "00000000-0000-0000-0000-000000000000"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public partial record Guid", generatedCode, StringComparison.Ordinal);
+        Assert.Contains(
+            "public global::System.Guid Id { get; init; } = global::System.Guid.Parse(\"00000000-0000-0000-0000-000000000000\");",
+            generatedCode,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("= Guid.Parse(", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System.Text.Json;
+            using GeneratedModels;
+
+            Console.WriteLine(JsonSerializer.Serialize(new Holder()));
+            Console.WriteLine(JsonSerializer.Deserialize<Holder>("{\"id\":\"11111111-1111-1111-1111-111111111111\"}")?.Id);
+            """);
+
+        Assert.Equal("{\"id\":\"00000000-0000-0000-0000-000000000000\"}", lines[^2]);
+        Assert.Equal("11111111-1111-1111-1111-111111111111", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_GuidSchemaWithoutDefault_UsesSystemGuidProperty()
+    {
+        const string spec = """
+            {
+              "openapi": "3.0.3",
+              "info": { "title": "T", "version": "1" },
+              "components": {
+                "schemas": {
+                  "Guid": {
+                    "type": "object",
+                    "properties": { "x": { "type": "string" } }
+                  },
+                  "Holder": {
+                    "type": "object",
+                    "required": ["id"],
+                    "properties": {
+                      "id": { "type": "string", "format": "uuid" }
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public required global::System.Guid Id { get; init; }", generatedCode, StringComparison.Ordinal);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System.Text.Json;
+            using GeneratedModels;
+
+            Console.WriteLine(typeof(Holder).GetProperty(nameof(Holder.Id))!.PropertyType.FullName);
+            var holder = new Holder { Id = new global::System.Guid("11111111-1111-1111-1111-111111111111") };
+            Console.WriteLine(JsonSerializer.Serialize(holder));
+            var roundTrip = JsonSerializer.Deserialize<Holder>("{\"id\":\"11111111-1111-1111-1111-111111111111\"}");
+            Console.WriteLine(roundTrip?.Id);
+            """);
+
+        Assert.Equal("System.Guid", lines[^3]);
+        Assert.Equal("{\"id\":\"11111111-1111-1111-1111-111111111111\"}", lines[^2]);
+        Assert.Equal("11111111-1111-1111-1111-111111111111", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_StreamSchemaWithBinaryProperty_Compiles()
+    {
+        const string spec = """
+            {
+              "openapi": "3.0.3",
+              "info": { "title": "T", "version": "1" },
+              "components": {
+                "schemas": {
+                  "Stream": {
+                    "type": "object",
+                    "properties": { "x": { "type": "string" } }
+                  },
+                  "Attachment": {
+                    "type": "object",
+                    "required": ["content"],
+                    "properties": {
+                      "content": { "type": "string", "format": "binary" }
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public partial record Stream", generatedCode, StringComparison.Ordinal);
+        Assert.Contains(
+            "file sealed class OpenApiGeneratedBinaryStreamJsonConverter : global::System.Text.Json.Serialization.JsonConverter<global::System.IO.Stream>",
+            generatedCode,
+            StringComparison.Ordinal);
+        Assert.Contains("public required global::System.IO.Stream Content { get; init; }", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_JsonPolymorphicAttributeSchemaWithOneOf_Compiles()
+    {
+        const string spec = """
+            {
+              "openapi": "3.0.3",
+              "info": { "title": "T", "version": "1" },
+              "components": {
+                "schemas": {
+                  "JsonPolymorphicAttribute": {
+                    "type": "object",
+                    "properties": { "x": { "type": "string" } }
+                  },
+                  "Cat": {
+                    "type": "object",
+                    "properties": { "kind": { "type": "string" }, "meow": { "type": "string" } }
+                  },
+                  "Dog": {
+                    "type": "object",
+                    "properties": { "kind": { "type": "string" }, "bark": { "type": "string" } }
+                  },
+                  "Pet": {
+                    "oneOf": [
+                      { "$ref": "#/components/schemas/Cat" },
+                      { "$ref": "#/components/schemas/Dog" }
+                    ],
+                    "discriminator": {
+                      "propertyName": "kind"
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public partial record JsonPolymorphicAttribute", generatedCode, StringComparison.Ordinal);
+        Assert.Contains(
+            "[global::System.Text.Json.Serialization.JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\")]",
+            generatedCode,
+            StringComparison.Ordinal);
+
         await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
         await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
     }
