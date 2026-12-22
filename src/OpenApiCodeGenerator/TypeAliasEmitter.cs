@@ -37,14 +37,14 @@ internal sealed class TypeAliasEmitter
         if (!_options.InlinePrimitiveTypeAliases)
         {
             string converterType = _typeResolver.IsBinaryStreamPropertyType(schema)
-                ? $"OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<{typeName}, {resolvedType}>"
-                : $"OpenApiGeneratedTypeAliasJsonConverter<{typeName}, {resolvedType}>";
+                ? $"{GeneratedIdentifiers.BinaryStreamTypeAliasJsonConverter}<{typeName}, {resolvedType}>"
+                : $"{GeneratedIdentifiers.TypeAliasJsonConverter}<{typeName}, {resolvedType}>";
 
             _writer.AppendLine($"[JsonConverter(typeof({converterType}))]");
         }
 
         _writer.AppendBlock(
-            $"public readonly partial record struct {typeName}({resolvedType} Value) : IOpenApiGeneratedTypeAlias<{typeName}, {resolvedType}>",
+            $"public readonly partial record struct {typeName}({resolvedType} Value) : {GeneratedIdentifiers.TypeAliasInterface}<{typeName}, {resolvedType}>",
             () => _writer.AppendLine($"public static {typeName} Create({resolvedType} value) => new(value);"));
         _writer.AppendLine();
     }

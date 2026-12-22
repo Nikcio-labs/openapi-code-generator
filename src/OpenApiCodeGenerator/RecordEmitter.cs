@@ -130,7 +130,7 @@ internal sealed class RecordEmitter
 
         if (_typeResolver.IsBinaryStreamPropertyType(propertySchema))
         {
-            _writer.AppendLine("[JsonConverter(typeof(OpenApiGeneratedBinaryStreamJsonConverter))]");
+            _writer.AppendLine($"[JsonConverter(typeof({GeneratedIdentifiers.BinaryStreamJsonConverter}))]");
         }
 
         string? defaultLiteral = _defaultValues.Format(propertySchema, typeName);
