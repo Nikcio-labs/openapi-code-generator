@@ -36,6 +36,77 @@ public class CliArgumentParserTests
         Assert.Equal(0, result.ExitCode);
     }
 
+    [Theory]
+    [InlineData("-h")]
+    [InlineData("--help")]
+    public void Parse_HelpAsOutputOptionValue_IsNotTreatedAsHelp(string value)
+    {
+        CliParseResult result = CliArgumentParser.Parse(["spec.yaml", "-o", value]);
+
+        Assert.False(result.WriteUsage);
+        Assert.False(result.WriteVersion);
+        Assert.Null(result.ErrorMessage);
+        Assert.NotNull(result.Invocation);
+        Assert.Equal(value, result.Invocation.OutputPath);
+    }
+
+    [Theory]
+    [InlineData("-v")]
+    [InlineData("--version")]
+    public void Parse_VersionAsOutputOptionValue_IsNotTreatedAsVersion(string value)
+    {
+        CliParseResult result = CliArgumentParser.Parse(["spec.yaml", "-o", value]);
+
+        Assert.False(result.WriteUsage);
+        Assert.False(result.WriteVersion);
+        Assert.Null(result.ErrorMessage);
+        Assert.NotNull(result.Invocation);
+        Assert.Equal(value, result.Invocation.OutputPath);
+    }
+
+    [Theory]
+    [InlineData("-h")]
+    [InlineData("--help")]
+    [InlineData("-v")]
+    [InlineData("--version")]
+    public void Parse_HelpOrVersionAsInputOptionValue_IsTreatedAsPath(string value)
+    {
+        CliParseResult result = CliArgumentParser.Parse(["-i", value]);
+
+        Assert.False(result.WriteUsage);
+        Assert.False(result.WriteVersion);
+        Assert.Null(result.ErrorMessage);
+        Assert.NotNull(result.Invocation);
+        Assert.Equal(value, result.Invocation.InputPath);
+    }
+
+    [Theory]
+    [InlineData("-h")]
+    [InlineData("--help")]
+    [InlineData("-v")]
+    [InlineData("--version")]
+    public void Parse_EndOfOptionsSeparator_TreatsHelpOrVersionAsPositionalInput(string value)
+    {
+        CliParseResult result = CliArgumentParser.Parse(["--", value]);
+
+        Assert.False(result.WriteUsage);
+        Assert.False(result.WriteVersion);
+        Assert.Null(result.ErrorMessage);
+        Assert.NotNull(result.Invocation);
+        Assert.Equal(value, result.Invocation.InputPath);
+    }
+
+    [Fact]
+    public void Parse_EndOfOptionsSeparator_TreatsSubsequentTokensAsPositionalPaths()
+    {
+        CliParseResult result = CliArgumentParser.Parse(["--", "-h", "-v"]);
+
+        Assert.Null(result.ErrorMessage);
+        Assert.NotNull(result.Invocation);
+        Assert.Equal("-h", result.Invocation.InputPath);
+        Assert.Equal("-v", result.Invocation.OutputPath);
+    }
+
     [Fact]
     public void Parse_PositionalArguments_CreatesInvocationWithDefaults()
     {
