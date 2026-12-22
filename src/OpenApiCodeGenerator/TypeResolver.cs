@@ -62,6 +62,28 @@ internal class TypeResolver
         return string.Equals(underlyingType, "Stream", StringComparison.Ordinal);
     }
 
+    public bool IsInlinedPrimitiveTypeAlias(OpenApiSchemaReference schemaRef)
+    {
+        return _options.InlinePrimitiveTypeAliases && IsPrimitiveTypeAliasReference(schemaRef);
+    }
+
+    public bool IsPrimitiveTypeAliasReference(OpenApiSchemaReference schemaRef)
+    {
+        return schemaRef.Reference?.Id is { } id &&
+               _allSchemas.TryGetValue(id, out IOpenApiSchema? schema) &&
+               SchemaClassifier.IsTypeAlias(schema);
+    }
+
+    public bool CanInheritFrom(OpenApiSchemaReference schemaRef)
+    {
+        if (schemaRef.Reference?.Id is not { } id || !_allSchemas.TryGetValue(id, out IOpenApiSchema? schema))
+        {
+            return true;
+        }
+
+        return !SchemaClassifier.IsTypeAlias(schema) && !SchemaClassifier.IsEnum(schema);
+    }
+
     private string ResolveCore(IOpenApiSchema schema, bool nullable)
     {
         if (schema is OpenApiSchemaReference schemaRef)
