@@ -30,98 +30,222 @@ internal sealed class DefaultValueFormatter
             return "null!";
         }
 
-        string baseTypeName = resolvedTypeName.TrimEnd('?');
+        if (defaultNode is JsonArray array)
+        {
+            return FormatArray(array, schema, resolvedTypeName);
+        }
 
         if (defaultNode is JsonValue jsonValue)
         {
-            if (jsonValue.TryGetValue(out bool boolValue))
-            {
-                return boolValue ? "true" : "false";
-            }
-
-            if (jsonValue.TryGetValue(out string? stringValue))
-            {
-                if (SchemaClassifier.IsEnum(schema) || _enumTypeNames.Contains(baseTypeName))
-                {
-                    string memberName = NameHelper.ToEnumMemberName(stringValue);
-                    return $"{_options.Namespace}.{baseTypeName}.{memberName}";
-                }
-
-                if (string.IsNullOrEmpty(schema.Format))
-                {
-                    return $"\"{CSharpEscaping.EscapeStringLiteral(stringValue)}\"";
-                }
-
-                if (schema.Format == "date-time" && DateTimeOffset.TryParse(
-                        stringValue,
-                        CultureInfo.InvariantCulture,
-                        DateTimeStyles.RoundtripKind,
-                        out DateTimeOffset dateTimeOffset))
-                {
-                    return $"DateTimeOffset.Parse(\"{dateTimeOffset.ToString("O", CultureInfo.InvariantCulture)}\", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)";
-                }
-
-                if (schema.Format == "date" && DateOnly.TryParse(
-                        stringValue,
-                        CultureInfo.InvariantCulture,
-                        DateTimeStyles.None,
-                        out DateOnly dateOnly))
-                {
-                    return $"DateOnly.ParseExact(\"{dateOnly:yyyy-MM-dd}\", \"yyyy-MM-dd\", CultureInfo.InvariantCulture)";
-                }
-
-                if (schema.Format == "time" && TimeOnly.TryParse(
-                        stringValue,
-                        CultureInfo.InvariantCulture,
-                        DateTimeStyles.None,
-                        out TimeOnly timeOnly))
-                {
-                    return $"TimeOnly.Parse(\"{timeOnly.ToString("O", CultureInfo.InvariantCulture)}\", CultureInfo.InvariantCulture)";
-                }
-
-                if (schema.Format == "uuid" && Guid.TryParse(stringValue, out Guid guid))
-                {
-                    return $"Guid.Parse(\"{guid}\")";
-                }
-
-                if (schema.Format == "uri" && Uri.TryCreate(stringValue, UriKind.Absolute, out Uri? uri))
-                {
-                    return $"new Uri(\"{CSharpEscaping.EscapeStringLiteral(uri.ToString())}\")";
-                }
-
-                return "null!";
-            }
-
-            if (jsonValue.TryGetValue(out int intValue))
-            {
-                return intValue.ToString(CultureInfo.InvariantCulture);
-            }
-
-            if (jsonValue.TryGetValue(out long longValue))
-            {
-                return baseTypeName switch
-                {
-                    "long" => longValue.ToString(CultureInfo.InvariantCulture) + "L",
-                    _ => longValue.ToString(CultureInfo.InvariantCulture)
-                };
-            }
-
-            if (jsonValue.TryGetValue(out double doubleValue))
-            {
-                return baseTypeName switch
-                {
-                    "float" => doubleValue.ToString(CultureInfo.InvariantCulture) + "f",
-                    "decimal" => doubleValue.ToString(CultureInfo.InvariantCulture) + "m",
-                    _ => doubleValue.ToString(CultureInfo.InvariantCulture) + "d"
-                };
-            }
+            return FormatScalar(jsonValue, schema, resolvedTypeName, allowNullFallback: true, validateType: false);
         }
 
-        if (defaultNode is JsonArray)
+        return null;
+    }
+
+    private string? FormatArray(JsonArray array, IOpenApiSchema? schema, string resolvedTypeName)
+    {
+        if (array.Count == 0)
         {
             return "[]";
         }
 
+        string? itemTypeName = TryGetCollectionItemTypeName(resolvedTypeName);
+        if (itemTypeName is null)
+        {
+            return null;
+        }
+
+        IOpenApiSchema? itemSchema = schema?.Items;
+        var elements = new List<string>(array.Count);
+        foreach (JsonNode? element in array)
+        {
+            string? formatted = FormatElement(element, itemSchema, itemTypeName);
+            if (formatted is null)
+            {
+                return null;
+            }
+
+            elements.Add(formatted);
+        }
+
+        return $"[{string.Join(", ", elements)}]";
+    }
+
+    private string? FormatElement(JsonNode? element, IOpenApiSchema? schema, string resolvedTypeName)
+    {
+        if (element is null || JsonNullSentinel.IsJsonNullSentinel(element))
+        {
+            return resolvedTypeName.EndsWith('?') ? "null" : null;
+        }
+
+        if (element is JsonArray nestedArray)
+        {
+            return FormatArray(nestedArray, schema, resolvedTypeName);
+        }
+
+        if (element is JsonValue jsonValue)
+        {
+            return FormatScalar(jsonValue, schema, resolvedTypeName, allowNullFallback: false, validateType: true);
+        }
+
         return null;
+    }
+
+    private string? FormatScalar(
+        JsonValue jsonValue,
+        IOpenApiSchema? schema,
+        string resolvedTypeName,
+        bool allowNullFallback,
+        bool validateType)
+    {
+        string baseTypeName = resolvedTypeName.TrimEnd('?');
+
+        if (jsonValue.TryGetValue(out bool boolValue))
+        {
+            if (validateType && baseTypeName is not ("bool" or "object"))
+            {
+                return null;
+            }
+
+            return boolValue ? "true" : "false";
+        }
+
+        if (jsonValue.TryGetValue(out string? stringValue))
+        {
+            bool isEnum = _enumTypeNames.Contains(baseTypeName) ||
+                (!validateType && schema is not null && SchemaClassifier.IsEnum(schema));
+            if (validateType && !isEnum && !IsStringCompatibleType(baseTypeName))
+            {
+                return null;
+            }
+
+            if (isEnum)
+            {
+                string memberName = NameHelper.ToEnumMemberName(stringValue);
+                return $"{_options.Namespace}.{baseTypeName}.{memberName}";
+            }
+
+            string? format = schema?.Format;
+            if (string.IsNullOrEmpty(format))
+            {
+                return $"\"{CSharpEscaping.EscapeStringLiteral(stringValue)}\"";
+            }
+
+            if (format == "date-time" && DateTimeOffset.TryParse(
+                    stringValue,
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind,
+                    out DateTimeOffset dateTimeOffset))
+            {
+                return $"DateTimeOffset.Parse(\"{dateTimeOffset.ToString("O", CultureInfo.InvariantCulture)}\", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)";
+            }
+
+            if (format == "date" && DateOnly.TryParse(
+                    stringValue,
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out DateOnly dateOnly))
+            {
+                return $"DateOnly.ParseExact(\"{dateOnly:yyyy-MM-dd}\", \"yyyy-MM-dd\", CultureInfo.InvariantCulture)";
+            }
+
+            if (format == "time" && TimeOnly.TryParse(
+                    stringValue,
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out TimeOnly timeOnly))
+            {
+                return $"TimeOnly.Parse(\"{timeOnly.ToString("O", CultureInfo.InvariantCulture)}\", CultureInfo.InvariantCulture)";
+            }
+
+            if (format == "uuid" && Guid.TryParse(stringValue, out Guid guid))
+            {
+                return $"Guid.Parse(\"{guid}\")";
+            }
+
+            if (format == "uri" && Uri.TryCreate(stringValue, UriKind.Absolute, out Uri? uri))
+            {
+                return $"new Uri(\"{CSharpEscaping.EscapeStringLiteral(uri.ToString())}\")";
+            }
+
+            return allowNullFallback ? "null!" : null;
+        }
+
+        if (jsonValue.TryGetValue(out int intValue))
+        {
+            if (validateType && !IsNumericType(baseTypeName) && baseTypeName != "object")
+            {
+                return null;
+            }
+
+            return FormatIntegerLiteral(intValue, baseTypeName);
+        }
+
+        if (jsonValue.TryGetValue(out long longValue))
+        {
+            if (validateType && !IsNumericType(baseTypeName) && baseTypeName != "object")
+            {
+                return null;
+            }
+
+            if (validateType && baseTypeName == "int" && (longValue < int.MinValue || longValue > int.MaxValue))
+            {
+                return null;
+            }
+
+            return FormatIntegerLiteral(longValue, baseTypeName);
+        }
+
+        if (jsonValue.TryGetValue(out double doubleValue))
+        {
+            if (validateType && !IsFloatingPointType(baseTypeName) && baseTypeName != "object")
+            {
+                return null;
+            }
+
+            string formatted = doubleValue.ToString(CultureInfo.InvariantCulture);
+            return baseTypeName switch
+            {
+                "float" => formatted + "f",
+                "decimal" => formatted + "m",
+                _ => formatted + "d"
+            };
+        }
+
+        return null;
+    }
+
+    private static string FormatIntegerLiteral(long value, string baseTypeName)
+    {
+        string formatted = value.ToString(CultureInfo.InvariantCulture);
+        return baseTypeName == "long" ? formatted + "L" : formatted;
+    }
+
+    private static string? TryGetCollectionItemTypeName(string resolvedTypeName)
+    {
+        string trimmed = resolvedTypeName.TrimEnd('?');
+        int openIndex = trimmed.IndexOf('<', StringComparison.Ordinal);
+        if (openIndex < 0 || !trimmed.EndsWith('>'))
+        {
+            return null;
+        }
+
+        return trimmed[(openIndex + 1)..^1];
+    }
+
+    private static bool IsStringCompatibleType(string baseTypeName)
+    {
+        return baseTypeName is "string" or "DateTimeOffset" or "DateOnly" or "TimeOnly" or "Guid" or "Uri" or "TimeSpan" or "object";
+    }
+
+    private static bool IsNumericType(string baseTypeName)
+    {
+        return baseTypeName is "int" or "long" or "float" or "double" or "decimal";
+    }
+
+    private static bool IsFloatingPointType(string baseTypeName)
+    {
+        return baseTypeName is "float" or "double" or "decimal";
     }
 }
