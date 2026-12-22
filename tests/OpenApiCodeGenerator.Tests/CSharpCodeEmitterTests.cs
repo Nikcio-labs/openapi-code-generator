@@ -2358,7 +2358,7 @@ public class CSharpCodeEmitterTests
     }
 
     [Fact]
-    public void Emit_AddDefaultValuesDisabled_EmitsNullBang()
+    public void Emit_AddDefaultValuesDisabled_EmitsDefaultBang()
     {
         var schemas = new Dictionary<string, IOpenApiSchema>
         {
@@ -2385,8 +2385,91 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas, options);
 
-        Assert.Contains("= null!;", result, StringComparison.Ordinal);
+        Assert.Contains("= default!;", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
         Assert.DoesNotContain("\"hello\"", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_AddDefaultValuesDisabled_ValueTypeDefaults_EmitDefaultBang()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Mode"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Enum = [(JsonNode)"fast", (JsonNode)"slow"]
+            },
+            ["Config"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["retries"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Integer,
+                        Default = JsonValue.Create(3)
+                    },
+                    ["enabled"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Boolean,
+                        Default = JsonValue.Create(true)
+                    },
+                    ["ratio"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Number,
+                        Default = JsonValue.Create(1.5)
+                    },
+                    ["mode"] = new OpenApiSchemaReference("Mode")
+                    {
+                        Default = JsonValue.Create("fast")
+                    },
+                    ["createdAt"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "date-time",
+                        Default = JsonValue.Create("2025-01-15T10:30:00Z")
+                    },
+                    ["date"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "date",
+                        Default = JsonValue.Create("2025-06-15")
+                    },
+                    ["time"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "time",
+                        Default = JsonValue.Create("12:30:00")
+                    },
+                    ["id"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "uuid",
+                        Default = JsonValue.Create("550e8400-e29b-41d4-a716-446655440000")
+                    }
+                }
+            }
+        };
+
+        var options = new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "TestModels",
+            AddDefaultValuesToProperties = false
+        };
+
+        string result = Generate(schemas, options);
+
+        Assert.Contains("public int Retries { get; init; } = default!;", result, StringComparison.Ordinal);
+        Assert.Contains("public bool Enabled { get; init; } = default!;", result, StringComparison.Ordinal);
+        Assert.Contains("public double Ratio { get; init; } = default!;", result, StringComparison.Ordinal);
+        Assert.Contains("public Mode Mode { get; init; } = default!;", result, StringComparison.Ordinal);
+        Assert.Contains("public DateTimeOffset CreatedAt { get; init; } = default!;", result, StringComparison.Ordinal);
+        Assert.Contains("public DateOnly Date { get; init; } = default!;", result, StringComparison.Ordinal);
+        Assert.Contains("public TimeOnly Time { get; init; } = default!;", result, StringComparison.Ordinal);
+        Assert.Contains("public Guid Id { get; init; } = default!;", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
     }
 
     [Fact]

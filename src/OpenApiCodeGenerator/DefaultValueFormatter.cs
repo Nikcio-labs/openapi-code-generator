@@ -27,7 +27,7 @@ internal sealed class DefaultValueFormatter
 
         if (!_options.AddDefaultValuesToProperties)
         {
-            return "null!";
+            return "default!";
         }
 
         string baseTypeName = resolvedTypeName.TrimEnd('?');

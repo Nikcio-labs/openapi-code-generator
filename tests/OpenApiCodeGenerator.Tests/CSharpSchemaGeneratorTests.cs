@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
 
 namespace OpenApiCodeGenerator.Tests;
@@ -1304,6 +1305,86 @@ public class CSharpSchemaGeneratorTests
 
         string result = generator.GenerateFromFile(GetFixturePath("comprehensive-api.json"));
 
+        await AssertGeneratedCodeCompilesAsync(result, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
+    public async Task Generate_AddDefaultValuesDisabled_ValueTypeDefaults_CompilesWithWarningsAsErrors()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Mode"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Enum = [(JsonNode)"fast", (JsonNode)"slow"]
+            },
+            ["Config"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["name"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Default = JsonValue.Create("hello")
+                    },
+                    ["retries"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Integer,
+                        Default = JsonValue.Create(3)
+                    },
+                    ["enabled"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Boolean,
+                        Default = JsonValue.Create(true)
+                    },
+                    ["ratio"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Number,
+                        Default = JsonValue.Create(1.5)
+                    },
+                    ["mode"] = new OpenApiSchemaReference("Mode")
+                    {
+                        Default = JsonValue.Create("fast")
+                    },
+                    ["createdAt"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "date-time",
+                        Default = JsonValue.Create("2025-01-15T10:30:00Z")
+                    },
+                    ["date"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "date",
+                        Default = JsonValue.Create("2025-06-15")
+                    },
+                    ["time"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "time",
+                        Default = JsonValue.Create("12:30:00")
+                    },
+                    ["id"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "uuid",
+                        Default = JsonValue.Create("550e8400-e29b-41d4-a716-446655440000")
+                    }
+                }
+            }
+        };
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            Namespace = "GeneratedModels",
+            AddDefaultValuesToProperties = false
+        });
+
+        string result = generator.GenerateFromSchemas(schemas);
+
+        Assert.Contains("= default!;", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
         await AssertGeneratedCodeCompilesAsync(result, implicitUsings: false, treatWarningsAsErrors: true);
     }
 
