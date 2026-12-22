@@ -2828,7 +2828,7 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.DoesNotContain("Values { get; init; } =", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("Durations { get; init; } =", result, StringComparison.Ordinal);
+        Assert.Contains("public IReadOnlyList<TimeSpan> Durations { get; init; } = [global::System.Xml.XmlConvert.ToTimeSpan(\"PT1M\")];", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3096,7 +3096,7 @@ public class CSharpCodeEmitterTests
     }
 
     [Fact]
-    public void Emit_DefaultStringWithUnknownFormat_EmitsNullBang()
+    public void Emit_DefaultStringWithUnknownFormat_EmitsStringLiteral()
     {
         var schemas = new Dictionary<string, IOpenApiSchema>
         {
@@ -3117,7 +3117,167 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("= null!;", result, StringComparison.Ordinal);
+        Assert.Contains("public string Custom { get; init; } = \"some-value\";", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultDurationString_PT30S_EmitsXmlConvertToTimeSpan()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Job"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["timeout"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "duration",
+                        Default = JsonValue.Create("PT30S")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public TimeSpan Timeout { get; init; } = global::System.Xml.XmlConvert.ToTimeSpan(\"PT30S\");", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultDurationString_P1D_EmitsXmlConvertToTimeSpan()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Job"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["retention"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "duration",
+                        Default = JsonValue.Create("P1D")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public TimeSpan Retention { get; init; } = global::System.Xml.XmlConvert.ToTimeSpan(\"P1D\");", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultDateTimeString_CaseInsensitiveFormat_EmitsDateTimeOffsetParse()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Event"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["createdAt"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "DATE-TIME",
+                        Default = JsonValue.Create("2025-01-15T10:30:00Z")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.Parse(", result, StringComparison.Ordinal);
+        Assert.Contains("DateTimeStyles.RoundtripKind", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultByteString_EmitsConvertFromBase64String()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Payload"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["data"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "byte",
+                        Default = JsonValue.Create("aGVsbG8=")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public byte[] Data { get; init; } = Convert.FromBase64String(\"aGVsbG8=\");", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultEmailString_EmitsStringLiteral()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Contact"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["email"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "email",
+                        Default = JsonValue.Create("a@b.com")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public string Email { get; init; } = \"a@b.com\";", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultMalformedDurationString_OmitsInitializer()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Job"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["timeout"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "duration",
+                        Default = JsonValue.Create("not-a-duration")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public TimeSpan Timeout { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("Timeout { get; init; } =", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("XmlConvert", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
     }
 
     [Fact]
