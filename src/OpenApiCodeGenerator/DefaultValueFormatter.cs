@@ -27,7 +27,7 @@ internal sealed class DefaultValueFormatter
 
         if (!_options.AddDefaultValuesToProperties)
         {
-            return "null!";
+            return "default!";
         }
 
         if (defaultNode is JsonArray array)
