@@ -890,6 +890,96 @@ public class CSharpCodeEmitterTests
     }
 
     [Fact]
+    public void Emit_DirectDurationProperty_UsesIso8601DurationConverter()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Job"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "timeout" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["timeout"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "duration"
+                    },
+                    ["retryDelay"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "duration"
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("using System.Xml;", result, StringComparison.Ordinal);
+        Assert.Contains("file sealed class OpenApiGeneratedDurationJsonConverter : JsonConverter<TimeSpan>", result, StringComparison.Ordinal);
+        Assert.Contains("XmlConvert.ToTimeSpan(value)", result, StringComparison.Ordinal);
+        Assert.Contains("XmlConvert.ToString(value)", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonConverter(typeof(OpenApiGeneratedDurationJsonConverter))]", result, StringComparison.Ordinal);
+        Assert.Contains("public required TimeSpan Timeout { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public TimeSpan? RetryDelay { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("OpenApiGeneratedBinaryStreamJsonConverter", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DurationTypeAlias_UsesSpecializedDurationConverter()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Duration"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "duration"
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("using System.Xml;", result, StringComparison.Ordinal);
+        Assert.Contains("file interface IOpenApiGeneratedTypeAlias<TSelf, TValue>", result, StringComparison.Ordinal);
+        Assert.Contains("file sealed class OpenApiGeneratedDurationJsonConverter : JsonConverter<TimeSpan>", result, StringComparison.Ordinal);
+        Assert.Contains("file sealed class OpenApiGeneratedDurationTypeAliasJsonConverter<TAlias, TValue> : JsonConverter<TAlias>", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonConverter(typeof(OpenApiGeneratedDurationTypeAliasJsonConverter<Duration, TimeSpan>))]", result, StringComparison.Ordinal);
+        Assert.Contains("public readonly partial record struct Duration(TimeSpan Value) : IOpenApiGeneratedTypeAlias<Duration, TimeSpan>", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("file sealed class OpenApiGeneratedTypeAliasJsonConverter<TAlias, TValue>", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_CollectionOfDurationProperty_DoesNotApplyDirectDurationConverter()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Job"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["timeouts"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchema
+                        {
+                            Type = JsonSchemaType.String,
+                            Format = "duration"
+                        }
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public IReadOnlyList<TimeSpan>? Timeouts { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("OpenApiGeneratedDurationJsonConverter", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("using System.Xml;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Emit_WithInlinePrimitiveTypeAliases_InlinesAliasUsagesAndSkipsWrapperType()
     {
         var schemas = new Dictionary<string, IOpenApiSchema>
@@ -3547,7 +3637,7 @@ public class CSharpCodeEmitterTests
 
         Assert.Contains("public TimeSpan Timeout { get; init; }", result, StringComparison.Ordinal);
         Assert.DoesNotContain("Timeout { get; init; } =", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("XmlConvert", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("not-a-duration", result, StringComparison.Ordinal);
         Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
     }
 

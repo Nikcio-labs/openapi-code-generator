@@ -53,13 +53,19 @@ internal class TypeResolver
 
     public bool UsesGenericTypeAliasJsonConverter(IOpenApiSchema schema)
     {
-        return SchemaClassifier.IsTypeAlias(schema) && !IsBinaryStreamPropertyType(schema);
+        return SchemaClassifier.IsTypeAlias(schema) && !IsBinaryStreamPropertyType(schema) && !IsDurationPropertyType(schema);
     }
 
     public bool IsBinaryStreamPropertyType(IOpenApiSchema schema)
     {
         string underlyingType = ResolveUnderlyingType(schema).TrimEnd('?');
         return string.Equals(underlyingType, "Stream", StringComparison.Ordinal);
+    }
+
+    public bool IsDurationPropertyType(IOpenApiSchema schema)
+    {
+        string underlyingType = ResolveUnderlyingType(schema).TrimEnd('?');
+        return string.Equals(underlyingType, "TimeSpan", StringComparison.Ordinal);
     }
 
     private string ResolveCore(IOpenApiSchema schema, bool nullable)

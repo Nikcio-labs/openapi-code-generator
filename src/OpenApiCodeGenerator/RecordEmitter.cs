@@ -132,6 +132,10 @@ internal sealed class RecordEmitter
         {
             _writer.AppendLine($"[JsonConverter(typeof({GeneratedIdentifiers.BinaryStreamJsonConverter}))]");
         }
+        else if (_typeResolver.IsDurationPropertyType(propertySchema))
+        {
+            _writer.AppendLine($"[JsonConverter(typeof({GeneratedIdentifiers.DurationJsonConverter}))]");
+        }
 
         string? defaultLiteral = _defaultValues.Format(propertySchema, typeName);
         string defaultSuffix = defaultLiteral != null ? $" = {defaultLiteral};" : "";

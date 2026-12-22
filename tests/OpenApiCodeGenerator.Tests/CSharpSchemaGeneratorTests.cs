@@ -1398,6 +1398,299 @@ public class CSharpSchemaGeneratorTests
     }
 
     [Fact]
+    public async Task Generate_FromText_DirectDurationProperty_RoundTripsIso8601WithSystemTextJsonDefaults()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.0.3",
+                            "info": { "title": "Duration Property Test", "version": "1.0.0" },
+                            "components": {
+                                "schemas": {
+                                    "Job": {
+                                        "type": "object",
+                                        "required": ["timeout"],
+                                        "properties": {
+                                            "timeout": {
+                                                "type": "string",
+                                                "format": "duration"
+                                            },
+                                            "retry": {
+                                                "type": "string",
+                                                "format": "duration"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System;
+            using System.Text.Json;
+            using GeneratedModels;
+
+            Job? first = JsonSerializer.Deserialize<Job>("{\"timeout\":\"PT5S\",\"retry\":null}");
+            Console.WriteLine(first?.Timeout == TimeSpan.FromSeconds(5));
+            Console.WriteLine(first?.Retry is null);
+            Console.WriteLine(JsonSerializer.Serialize(first));
+            Job? second = JsonSerializer.Deserialize<Job>("{\"timeout\":\"P1DT2H\"}");
+            Console.WriteLine(second?.Timeout == TimeSpan.FromHours(26));
+            Console.WriteLine(JsonSerializer.Serialize(second));
+            """);
+
+        Assert.Equal("True", lines[^5]);
+        Assert.Equal("True", lines[^4]);
+        Assert.Equal("{\"timeout\":\"PT5S\",\"retry\":null}", lines[^3]);
+        Assert.Equal("True", lines[^2]);
+        Assert.Equal("{\"timeout\":\"P1DT2H\",\"retry\":null}", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_DurationTypeAlias_RoundTripsIso8601WithSystemTextJsonDefaults()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.0.3",
+                            "info": { "title": "Duration Alias Test", "version": "1.0.0" },
+                            "components": {
+                                "schemas": {
+                                    "Duration": {
+                                        "type": "string",
+                                        "format": "duration"
+                                    },
+                                    "Job": {
+                                        "type": "object",
+                                        "required": ["timeout"],
+                                        "properties": {
+                                            "timeout": {
+                                                "$ref": "#/components/schemas/Duration"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System;
+            using System.Text.Json;
+            using GeneratedModels;
+
+            Duration first = JsonSerializer.Deserialize<Duration>("\"PT5S\"");
+            Console.WriteLine(first.Value == TimeSpan.FromSeconds(5));
+            Console.WriteLine(JsonSerializer.Serialize(first));
+            Duration second = JsonSerializer.Deserialize<Duration>("\"P1DT2H\"");
+            Console.WriteLine(second.Value == TimeSpan.FromHours(26));
+            Console.WriteLine(JsonSerializer.Serialize(second));
+            Job? job = JsonSerializer.Deserialize<Job>("{\"timeout\":\"PT5S\"}");
+            Console.WriteLine(job?.Timeout.Value == TimeSpan.FromSeconds(5));
+            Console.WriteLine(JsonSerializer.Serialize(job));
+            """);
+
+        Assert.Equal("True", lines[^6]);
+        Assert.Equal("\"PT5S\"", lines[^5]);
+        Assert.Equal("True", lines[^4]);
+        Assert.Equal("\"P1DT2H\"", lines[^3]);
+        Assert.Equal("True", lines[^2]);
+        Assert.Equal("{\"timeout\":\"PT5S\"}", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromSchemas_NullableDurationTypeAlias_RoundTripsNullWithSystemTextJsonDefaults()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["NullableDuration"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String | JsonSchemaType.Null,
+                Format = "duration"
+            }
+        };
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromSchemas(schemas);
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System;
+            using System.Text.Json;
+            using GeneratedModels;
+
+            NullableDuration absent = JsonSerializer.Deserialize<NullableDuration>("null");
+            Console.WriteLine(absent.Value is null ? "<null>" : "<value>");
+            Console.WriteLine(JsonSerializer.Serialize(absent));
+            NullableDuration value = JsonSerializer.Deserialize<NullableDuration>("\"PT5S\"");
+            Console.WriteLine(value.Value == TimeSpan.FromSeconds(5));
+            Console.WriteLine(JsonSerializer.Serialize(value));
+            """);
+
+        Assert.Equal("<null>", lines[^4]);
+        Assert.Equal("null", lines[^3]);
+        Assert.Equal("True", lines[^2]);
+        Assert.Equal("\"PT5S\"", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromSchemas_DurationMalformedValues_ThrowJsonException()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Job"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "timeout" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["timeout"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "duration"
+                    }
+                }
+            },
+            ["Duration"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "duration"
+            }
+        };
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromSchemas(schemas);
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System;
+            using System.Text.Json;
+            using GeneratedModels;
+
+            try
+            {
+                JsonSerializer.Deserialize<Job>("{\"timeout\":\"not-a-duration\"}");
+                Console.WriteLine("malformed-property:no-exception");
+            }
+            catch (JsonException)
+            {
+                Console.WriteLine("malformed-property:JsonException");
+            }
+
+            try
+            {
+                JsonSerializer.Deserialize<Job>("{\"timeout\":123}");
+                Console.WriteLine("non-string-property:no-exception");
+            }
+            catch (JsonException)
+            {
+                Console.WriteLine("non-string-property:JsonException");
+            }
+
+            try
+            {
+                JsonSerializer.Deserialize<Job>("{\"timeout\":null}");
+                Console.WriteLine("null-property:no-exception");
+            }
+            catch (JsonException)
+            {
+                Console.WriteLine("null-property:JsonException");
+            }
+
+            try
+            {
+                JsonSerializer.Deserialize<Duration>("\"not-a-duration\"");
+                Console.WriteLine("malformed-alias:no-exception");
+            }
+            catch (JsonException)
+            {
+                Console.WriteLine("malformed-alias:JsonException");
+            }
+            """);
+
+        Assert.Equal("malformed-property:JsonException", lines[^4]);
+        Assert.Equal("non-string-property:JsonException", lines[^3]);
+        Assert.Equal("null-property:JsonException", lines[^2]);
+        Assert.Equal("malformed-alias:JsonException", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromSchemas_DurationTypes_CompileWithWarningsAsErrors()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Duration"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "duration"
+            },
+            ["NullableDuration"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String | JsonSchemaType.Null,
+                Format = "duration"
+            },
+            ["Job"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "timeout" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["timeout"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "duration"
+                    },
+                    ["retry"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "duration"
+                    },
+                    ["aliasTimeout"] = new OpenApiSchemaReference("Duration"),
+                    ["nullableAliasTimeout"] = new OpenApiSchemaReference("NullableDuration"),
+                    ["timeouts"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchema
+                        {
+                            Type = JsonSchemaType.String,
+                            Format = "duration"
+                        }
+                    }
+                }
+            }
+        };
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromSchemas(schemas);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
     public async Task Generate_ComprehensiveApi_AllOfDerivedRecord_RoundTripsWithSystemTextJsonDefaults()
     {
         var generator = new CSharpSchemaGenerator(new GeneratorOptions
@@ -3417,6 +3710,8 @@ public class CSharpSchemaGeneratorTests
     [InlineData("OpenApiGeneratedBinaryStreamJsonConverter")]
     [InlineData("OpenApiGeneratedTypeAliasJsonConverter")]
     [InlineData("OpenApiGeneratedBinaryStreamTypeAliasJsonConverter")]
+    [InlineData("OpenApiGeneratedDurationJsonConverter")]
+    [InlineData("OpenApiGeneratedDurationTypeAliasJsonConverter")]
     public async Task Generate_FromText_SchemaNameMatchingGeneratedHelper_CompilesWithWarningsAsErrors(string helperName)
     {
         string spec = $$"""
@@ -3429,10 +3724,12 @@ public class CSharpSchemaGeneratorTests
                   "M": {
                     "type": "object",
                     "properties": {
-                      "b": { "type": "string", "format": "binary" }
+                      "b": { "type": "string", "format": "binary" },
+                      "d": { "type": "string", "format": "duration" }
                     }
                   },
-                  "FileContent": { "type": "string", "format": "binary" }
+                  "FileContent": { "type": "string", "format": "binary" },
+                  "Duration": { "type": "string", "format": "duration" }
                 }
               }
             }
