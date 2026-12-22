@@ -3987,6 +3987,147 @@ public class CSharpCodeEmitterTests
         Assert.Contains("[MaxLength(10)]", result, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("date-time", "DateTimeOffset")]
+    [InlineData("date", "DateOnly")]
+    [InlineData("time", "TimeOnly")]
+    [InlineData("duration", "TimeSpan")]
+    [InlineData("uuid", "Guid")]
+    [InlineData("uri", "Uri")]
+    [InlineData("byte", "byte[]")]
+    [InlineData("binary", "Stream")]
+    public void Emit_FormattedStringWithConstraints_DoesNotEmitStringValidationAttributes(string format, string expectedType)
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Event"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["value"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = format,
+                        MinLength = 2,
+                        MaxLength = 10,
+                        Pattern = @"^.+$"
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains($"public {expectedType}? Value {{ get; init; }}", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"value\")]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[StringLength", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[MinLength", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[MaxLength", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[RegularExpression", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("System.ComponentModel.DataAnnotations", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_FormattedStringAlongsidePlainString_SuppressesOnlyFormattedConstraints()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Event"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["name"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        MinLength = 1,
+                        MaxLength = 100,
+                        Pattern = @"^[a-z]+$"
+                    },
+                    ["at"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "date-time",
+                        MinLength = 10,
+                        MaxLength = 40,
+                        Pattern = @"^2025-"
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[StringLength(100, MinimumLength = 1)]", result, StringComparison.Ordinal);
+        Assert.Contains(@"[RegularExpression(""^[a-z]+$"")]", result, StringComparison.Ordinal);
+        Assert.Contains("public DateTimeOffset? At { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[MinLength(10)]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[StringLength(40", result, StringComparison.Ordinal);
+        Assert.DoesNotContain(@"[RegularExpression(""^2025-"")]", result, StringComparison.Ordinal);
+        Assert.Contains("using System.ComponentModel.DataAnnotations;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_InlineEnumWithStringConstraints_DoesNotEmitStringValidationAttributes()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["User"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["status"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Enum = [JsonValue.Create("active"), JsonValue.Create("disabled")],
+                        MinLength = 1,
+                        MaxLength = 10,
+                        Pattern = @"^[a-z]+$"
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public Status? Status { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[StringLength", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[MinLength", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[MaxLength", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[RegularExpression", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("System.ComponentModel.DataAnnotations", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_InlineIntegerEnumWithRange_DoesNotEmitRangeAttribute()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["User"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["level"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Integer,
+                        Enum = [JsonValue.Create(1), JsonValue.Create(2)],
+                        Minimum = "1",
+                        Maximum = "2"
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public Level? Level { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Range", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("System.ComponentModel.DataAnnotations", result, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Emit_NoValidationConstraints_DoesNotEmitDataAnnotationsUsing()
     {

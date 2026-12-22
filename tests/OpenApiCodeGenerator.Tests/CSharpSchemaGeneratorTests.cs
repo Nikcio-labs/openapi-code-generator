@@ -3097,6 +3097,142 @@ public class CSharpSchemaGeneratorTests
     }
 
     #endregion
+    #region Validation Attributes
+
+    [Fact]
+    public async Task Generate_FormattedStringValidationConstraints_DoesNotThrowAtRuntime()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Event"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["name"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        MinLength = 1,
+                        MaxLength = 20,
+                        Pattern = @"^[a-z]+$"
+                    },
+                    ["at"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "date-time",
+                        MinLength = 10,
+                        MaxLength = 40,
+                        Pattern = @"^2025-"
+                    },
+                    ["day"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "date",
+                        MinLength = 10,
+                        MaxLength = 10,
+                        Pattern = @"^2025-"
+                    },
+                    ["clock"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "time",
+                        MinLength = 5,
+                        MaxLength = 8,
+                        Pattern = @"^12:"
+                    },
+                    ["id"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "uuid",
+                        MinLength = 36,
+                        MaxLength = 36,
+                        Pattern = @"^[0-9a-f-]+$"
+                    },
+                    ["url"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "uri",
+                        MinLength = 1,
+                        MaxLength = 100,
+                        Pattern = @"^https://"
+                    },
+                    ["duration"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "duration",
+                        MinLength = 1,
+                        MaxLength = 30,
+                        Pattern = @"^PT"
+                    },
+                    ["bytes"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "byte",
+                        MinLength = 1,
+                        MaxLength = 10,
+                        Pattern = @"^.+$"
+                    },
+                    ["payload"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "binary",
+                        MinLength = 1,
+                        MaxLength = 10,
+                        Pattern = @"^.+$"
+                    },
+                    ["age"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Integer,
+                        Minimum = "0",
+                        Maximum = "150"
+                    },
+                    ["tags"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchema { Type = JsonSchemaType.String },
+                        MinItems = 0,
+                        MaxItems = 5
+                    }
+                }
+            }
+        };
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromSchemas(schemas);
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System.ComponentModel.DataAnnotations;
+            using System.IO;
+            using GeneratedModels;
+
+            var model = new Event
+            {
+                Name = "alice",
+                At = DateTimeOffset.Parse("2025-01-01T00:00:00Z"),
+                Day = new DateOnly(2025, 1, 1),
+                Clock = new TimeOnly(12, 0),
+                Id = Guid.Parse("11111111-1111-1111-1111-111111111111"),
+                Url = new Uri("https://example.com"),
+                Duration = TimeSpan.FromMinutes(1),
+                Bytes = [1, 2, 3],
+                Payload = new MemoryStream(new byte[] { 1, 2, 3 }),
+                Age = 30,
+                Tags = ["one"]
+            };
+            var results = new List<ValidationResult>();
+            bool isValid = Validator.TryValidateObject(model, new ValidationContext(model), results, validateAllProperties: true);
+            Console.WriteLine($"VALID={isValid}");
+            """);
+
+        Assert.Equal("VALID=True", lines[^1]);
+    }
+
+    #endregion
+
     #region Deprecated / Obsolete
 
     [Fact]
