@@ -106,6 +106,16 @@ internal static class SchemaClassifier
         return false;
     }
 
+    public static bool IsUnion(IOpenApiSchema schema)
+    {
+        if (schema.OneOf is not { Count: > 0 } && schema.AnyOf is not { Count: > 0 })
+        {
+            return false;
+        }
+
+        return !IsEnum(schema) && !ShouldEmitAsRecord(schema) && !IsTypeAlias(schema);
+    }
+
     public static bool IsNullSchema(IOpenApiSchema schema)
     {
         return schema.Type.HasValue && schema.Type.Value == JsonSchemaType.Null;

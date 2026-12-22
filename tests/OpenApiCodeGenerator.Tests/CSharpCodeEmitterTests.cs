@@ -597,6 +597,8 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public abstract partial record Shape", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record Circle : Shape", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record Rectangle : Shape", result, StringComparison.Ordinal);
         Assert.Contains("[JsonDerivedType(typeof(Circle), \"circle\")]", result, StringComparison.Ordinal);
         Assert.Contains("[JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
         Assert.Contains("[JsonPolymorphic(TypeDiscriminatorPropertyName = \"shapeType\")]", result, StringComparison.Ordinal);
@@ -685,6 +687,190 @@ public class CSharpCodeEmitterTests
     }
 
     [Fact]
+    public void Emit_OneOfWithDiscriminator_OmitsVariantDiscriminatorProperty()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Shape"] = new OpenApiSchema
+            {
+                OneOf =
+                [
+                    new OpenApiSchemaReference("Circle")
+                ],
+                Discriminator = new OpenApiDiscriminator
+                {
+                    PropertyName = "kind",
+                    Mapping = new Dictionary<string, OpenApiSchemaReference>
+                    {
+                        ["circle"] = new OpenApiSchemaReference("Circle")
+                    }
+                }
+            },
+            ["Circle"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "kind", "radius" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["kind"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                    ["radius"] = new OpenApiSchema { Type = JsonSchemaType.Number, Format = "double" }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public partial record Circle : Shape", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonDerivedType(typeof(Circle), \"circle\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"radius\")]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[JsonPropertyName(\"kind\")]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public required string Kind", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_OneOfVariantReferencedByMultipleUnions_DerivesOnlyFirstUnion()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["First"] = new OpenApiSchema
+            {
+                OneOf =
+                [
+                    new OpenApiSchemaReference("Shared"),
+                    new OpenApiSchemaReference("OnlyFirst")
+                ],
+                Discriminator = new OpenApiDiscriminator
+                {
+                    PropertyName = "kind",
+                    Mapping = new Dictionary<string, OpenApiSchemaReference>
+                    {
+                        ["shared"] = new OpenApiSchemaReference("Shared"),
+                        ["onlyFirst"] = new OpenApiSchemaReference("OnlyFirst")
+                    }
+                }
+            },
+            ["Second"] = new OpenApiSchema
+            {
+                OneOf =
+                [
+                    new OpenApiSchemaReference("Shared"),
+                    new OpenApiSchemaReference("OnlySecond")
+                ],
+                Discriminator = new OpenApiDiscriminator
+                {
+                    PropertyName = "kind",
+                    Mapping = new Dictionary<string, OpenApiSchemaReference>
+                    {
+                        ["sharedSecond"] = new OpenApiSchemaReference("Shared"),
+                        ["onlySecond"] = new OpenApiSchemaReference("OnlySecond")
+                    }
+                }
+            },
+            ["Shared"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["kind"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                    ["value"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["OnlyFirst"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["first"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["OnlySecond"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["second"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public partial record Shared : First", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public partial record Shared : Second", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonDerivedType(typeof(Shared), \"shared\")]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[JsonDerivedType(typeof(Shared), \"sharedSecond\")]", result, StringComparison.Ordinal);
+        Assert.Equal(1, result.Split("[JsonDerivedType(typeof(Shared),").Length - 1);
+        Assert.Contains("[JsonDerivedType(typeof(OnlyFirst), \"onlyFirst\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonDerivedType(typeof(OnlySecond), \"onlySecond\")]", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_OneOfVariantWithAllOfBase_SkipsUnionDerivation()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Pet"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["name"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["Cat"] = new OpenApiSchema
+            {
+                AllOf =
+                [
+                    new OpenApiSchemaReference("Pet"),
+                    new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Object,
+                        Properties = new Dictionary<string, IOpenApiSchema>
+                        {
+                            ["meow"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                        }
+                    }
+                ]
+            },
+            ["Circle"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["radius"] = new OpenApiSchema { Type = JsonSchemaType.Number, Format = "double" }
+                }
+            },
+            ["Shape"] = new OpenApiSchema
+            {
+                OneOf =
+                [
+                    new OpenApiSchemaReference("Cat"),
+                    new OpenApiSchemaReference("Circle")
+                ],
+                Discriminator = new OpenApiDiscriminator
+                {
+                    PropertyName = "kind",
+                    Mapping = new Dictionary<string, OpenApiSchemaReference>
+                    {
+                        ["cat"] = new OpenApiSchemaReference("Cat"),
+                        ["circle"] = new OpenApiSchemaReference("Circle")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public partial record Cat : Pet", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record Circle : Shape", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public partial record Cat : Shape", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[JsonDerivedType(typeof(Cat)", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonDerivedType(typeof(Circle), \"circle\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\")]", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Emit_OneOfWithoutDiscriminator_GeneratesAbstractRecord()
     {
         var schemas = new Dictionary<string, IOpenApiSchema>
@@ -718,7 +904,11 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public abstract partial record Result", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record SuccessResult : Result", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record ErrorResult : Result", result, StringComparison.Ordinal);
         Assert.Contains("Union of: SuccessResult | ErrorResult", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[JsonDerivedType(", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[JsonPolymorphic(", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -738,8 +928,10 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[JsonDerivedType(typeof(AlphaOne), \"Alpha\\\"One\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(BetaTwoLine), \"Beta\\\\Two\\nLine\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public abstract partial record Result", result, StringComparison.Ordinal);
+        Assert.Contains("Union of: AlphaOne | BetaTwoLine", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[JsonDerivedType(", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[JsonPolymorphic(", result, StringComparison.Ordinal);
         Assert.DoesNotContain("\"Alpha\"One\"", result, StringComparison.Ordinal);
         Assert.DoesNotContain("Beta\\Two\nLine", result, StringComparison.Ordinal);
     }
@@ -2163,8 +2355,9 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public abstract partial record IntegrationOwner", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(SimpleUser), \"SimpleUser\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Enterprise), \"Enterprise\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record SimpleUser : IntegrationOwner", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record Enterprise : IntegrationOwner", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[JsonDerivedType(", result, StringComparison.Ordinal);
         Assert.Contains("public required IntegrationOwner Owner { get; init; }", result, StringComparison.Ordinal);
         Assert.DoesNotContain("public required object Owner", result, StringComparison.Ordinal);
     }
@@ -2211,8 +2404,9 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public abstract partial record DeploymentReviewer", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(User), \"User\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Team), \"Team\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record User : DeploymentReviewer", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record Team : DeploymentReviewer", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[JsonDerivedType(", result, StringComparison.Ordinal);
         Assert.Contains("public required DeploymentReviewer Reviewer { get; init; }", result, StringComparison.Ordinal);
     }
 
@@ -2471,8 +2665,9 @@ public class CSharpCodeEmitterTests
 
         Assert.Contains("public abstract partial record DeploymentReviewer", result, StringComparison.Ordinal);
 
-        Assert.Contains("[JsonDerivedType(typeof(User), \"User\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Team), \"Team\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record User : DeploymentReviewer", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record Team : DeploymentReviewer", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[JsonDerivedType(", result, StringComparison.Ordinal);
 
         Assert.Contains("public required DeploymentReviewer Reviewer { get; init; }", result, StringComparison.Ordinal);
     }

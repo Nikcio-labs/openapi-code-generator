@@ -39,7 +39,12 @@ internal sealed class RecordEmitter
         _defaultValues = defaultValues;
     }
 
-    public void Emit(string schemaName, IOpenApiSchema schema, string typeName)
+    public void Emit(
+        string schemaName,
+        IOpenApiSchema schema,
+        string typeName,
+        string? unionBaseType,
+        string? discriminatorProperty)
     {
         Dictionary<string, IOpenApiSchema> properties = SchemaInspector.CollectProperties(schema);
         HashSet<string> requiredProperties = SchemaInspector.CollectRequired(schema);
@@ -60,6 +65,8 @@ internal sealed class RecordEmitter
             }
         }
 
+        baseType ??= unionBaseType;
+
         _docComments.Emit(schema.Description);
         _docComments.EmitObsolete(schema);
 
@@ -69,6 +76,12 @@ internal sealed class RecordEmitter
 
         _writer.AppendBlock(declaration, () =>
         {
+            if (discriminatorProperty != null)
+            {
+                properties.Remove(discriminatorProperty);
+                requiredProperties.Remove(discriminatorProperty);
+            }
+
             HashSet<string> basePropertyNames = baseProperties != null
                 ? [.. baseProperties.Keys]
                 : [];

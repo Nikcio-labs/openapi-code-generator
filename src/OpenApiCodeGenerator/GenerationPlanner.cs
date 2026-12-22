@@ -18,6 +18,7 @@ internal static class GenerationPlanner
         var typeResolver = new TypeResolver(options, hoistResult.Schemas, hoistResult.InlineObjectTypes);
         var knownSchemas = new HashSet<IOpenApiSchema>(hoistResult.Schemas.Values, ReferenceEqualityComparer.Instance);
         InlineEnumPlan inlineEnums = InlineEnumResolver.Resolve(hoistResult.Schemas, knownSchemas, hoistResult.TypeNames, options);
+        UnionInheritancePlan unionInheritance = UnionInheritancePlanner.Build(hoistResult.Schemas, hoistResult.TypeNames);
         HashSet<string> enumTypeNames = CollectEnumTypeNames(hoistResult.Schemas, inlineEnums.Map, options.ModelPrefix);
         FeatureFlags flags = DetectFeatures(options, hoistResult.Schemas, typeResolver, knownSchemas, inlineEnums.Map);
 
@@ -29,6 +30,7 @@ internal static class GenerationPlanner
             KnownSchemas = knownSchemas,
             EnumTypeNames = enumTypeNames,
             InlineEnums = inlineEnums,
+            UnionInheritance = unionInheritance,
             TypeResolver = typeResolver,
             EmitGenericTypeAliasConverters = flags.EmitGenericTypeAliasConverters,
             EmitBinaryStreamTypeAliasConverters = flags.EmitBinaryStreamTypeAliasConverters,
