@@ -81,7 +81,7 @@ internal static class GenerationPlanner
                     hasTypeAliasConverter = true;
                 }
 
-                if (!hasBinaryTypeAliasConverter && SchemaClassifier.IsTypeAlias(schema) && typeResolver.IsBinaryStreamPropertyType(schema))
+                if (!hasBinaryTypeAliasConverter && SchemaClassifier.IsTypeAlias(schema, allSchemas) && typeResolver.IsBinaryStreamPropertyType(schema))
                 {
                     hasBinaryTypeAliasConverter = true;
                 }

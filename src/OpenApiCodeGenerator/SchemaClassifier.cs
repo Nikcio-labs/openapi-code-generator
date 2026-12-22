@@ -38,72 +38,187 @@ internal static class SchemaClassifier
                baseType is JsonSchemaType.String or JsonSchemaType.Integer;
     }
 
+    private static readonly IReadOnlyDictionary<string, IOpenApiSchema> _emptySchemas =
+        new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal);
+
     public static bool IsTypeAlias(IOpenApiSchema schema)
     {
-        if (schema.Properties is { Count: > 0 })
-        {
-            return false;
-        }
+        return IsTypeAlias(schema, _emptySchemas);
+    }
 
-        if (schema.AllOf is { Count: > 0 })
-        {
-            return false;
-        }
-
-        if (schema.OneOf is { Count: > 0 })
-        {
-            return false;
-        }
-
-        if (schema.AnyOf is { Count: > 0 })
-        {
-            return false;
-        }
-
-        if (schema.Enum is { Count: > 0 })
-        {
-            return false;
-        }
-
-        JsonSchemaType? baseType = GetBaseType(schema);
-        return baseType is JsonSchemaType.String or JsonSchemaType.Integer
-            or JsonSchemaType.Number or JsonSchemaType.Boolean;
+    public static bool IsTypeAlias(IOpenApiSchema schema, IReadOnlyDictionary<string, IOpenApiSchema> allSchemas)
+    {
+        return IsTypeAlias(schema, allSchemas, new HashSet<IOpenApiSchema>(ReferenceEqualityComparer.Instance));
     }
 
     public static bool ShouldEmitAsRecord(IOpenApiSchema schema)
     {
-        if (schema.Properties is { Count: > 0 })
-        {
-            return true;
-        }
+        return ShouldEmitAsRecord(schema, _emptySchemas);
+    }
 
-        if (schema.AllOf is { Count: > 0 })
-        {
-            foreach (IOpenApiSchema sub in schema.AllOf)
-            {
-                if (sub.Properties is { Count: > 0 })
-                {
-                    return true;
-                }
+    public static bool ShouldEmitAsRecord(IOpenApiSchema schema, IReadOnlyDictionary<string, IOpenApiSchema> allSchemas)
+    {
+        return ShouldEmitAsRecord(schema, allSchemas, new HashSet<IOpenApiSchema>(ReferenceEqualityComparer.Instance));
+    }
 
-                if (sub is OpenApiSchemaReference)
-                {
-                    return true;
-                }
-            }
-        }
+    public static bool CanInheritFrom(OpenApiSchemaReference schemaReference, IReadOnlyDictionary<string, IOpenApiSchema> allSchemas)
+    {
+        return CanInheritFrom(schemaReference, allSchemas, new HashSet<IOpenApiSchema>(ReferenceEqualityComparer.Instance));
+    }
 
-        if (HasTypeFlag(schema, JsonSchemaType.Object) && schema.AdditionalProperties != null)
+    private static bool IsTypeAlias(
+        IOpenApiSchema schema,
+        IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
+        HashSet<IOpenApiSchema> visiting)
+    {
+        if (!visiting.Add(schema))
         {
             return false;
         }
 
-        if (HasTypeFlag(schema, JsonSchemaType.Object))
+        try
         {
-            return true;
+            if (schema.Properties is { Count: > 0 } ||
+                schema.OneOf is { Count: > 0 } ||
+                schema.AnyOf is { Count: > 0 } ||
+                schema.Enum is { Count: > 0 })
+            {
+                return false;
+            }
+
+            if (schema.AllOf is { Count: > 0 })
+            {
+                if (schema.AdditionalProperties != null || HasTypeFlag(schema, JsonSchemaType.Object))
+                {
+                    return false;
+                }
+
+                return IsPrimitiveAliasAllOf(schema, allSchemas, visiting);
+            }
+
+            JsonSchemaType? baseType = GetBaseType(schema);
+            return baseType is JsonSchemaType.String or JsonSchemaType.Integer
+                or JsonSchemaType.Number or JsonSchemaType.Boolean;
+        }
+        finally
+        {
+            visiting.Remove(schema);
+        }
+    }
+
+    private static bool IsPrimitiveAliasAllOf(
+        IOpenApiSchema schema,
+        IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
+        HashSet<IOpenApiSchema> visiting)
+    {
+        bool hasPrimitiveReference = false;
+        foreach (IOpenApiSchema sub in schema.AllOf!)
+        {
+            if (sub.Properties is { Count: > 0 } ||
+                sub.OneOf is { Count: > 0 } ||
+                sub.AnyOf is { Count: > 0 } ||
+                sub.AllOf is { Count: > 0 })
+            {
+                return false;
+            }
+
+            if (sub is OpenApiSchemaReference reference)
+            {
+                IOpenApiSchema? target = ResolveReference(reference, allSchemas);
+                if (target is null)
+                {
+                    return false;
+                }
+
+                if (IsEnum(target) || IsTypeAlias(target, allSchemas, visiting))
+                {
+                    hasPrimitiveReference = true;
+                    continue;
+                }
+
+                return false;
+            }
+
+            if (HasTypeFlag(sub, JsonSchemaType.Object) ||
+                HasTypeFlag(sub, JsonSchemaType.Array) ||
+                sub.AdditionalProperties != null)
+            {
+                return false;
+            }
         }
 
-        return false;
+        return hasPrimitiveReference;
+    }
+
+    private static bool ShouldEmitAsRecord(
+        IOpenApiSchema schema,
+        IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
+        HashSet<IOpenApiSchema> visiting)
+    {
+        if (!visiting.Add(schema))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (schema.Properties is { Count: > 0 })
+            {
+                return true;
+            }
+
+            if (schema.AllOf is { Count: > 0 })
+            {
+                foreach (IOpenApiSchema sub in schema.AllOf)
+                {
+                    if (sub.Properties is { Count: > 0 })
+                    {
+                        return true;
+                    }
+
+                    if (sub is OpenApiSchemaReference reference &&
+                        CanInheritFrom(reference, allSchemas, visiting))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            if (HasTypeFlag(schema, JsonSchemaType.Object) && schema.AdditionalProperties != null)
+            {
+                return false;
+            }
+
+            return HasTypeFlag(schema, JsonSchemaType.Object);
+        }
+        finally
+        {
+            visiting.Remove(schema);
+        }
+    }
+
+    private static bool CanInheritFrom(
+        OpenApiSchemaReference schemaReference,
+        IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
+        HashSet<IOpenApiSchema> visiting)
+    {
+        IOpenApiSchema? target = ResolveReference(schemaReference, allSchemas);
+        if (target is null || IsEnum(target) || IsTypeAlias(target, allSchemas))
+        {
+            return false;
+        }
+
+        return ShouldEmitAsRecord(target, allSchemas, visiting);
+    }
+
+    private static IOpenApiSchema? ResolveReference(
+        OpenApiSchemaReference schemaReference,
+        IReadOnlyDictionary<string, IOpenApiSchema> allSchemas)
+    {
+        return schemaReference.Reference?.Id is { } id &&
+               allSchemas.TryGetValue(id, out IOpenApiSchema? target)
+            ? target
+            : null;
     }
 
     public static bool IsNullSchema(IOpenApiSchema schema)
