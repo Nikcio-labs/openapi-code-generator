@@ -730,6 +730,54 @@ public class CSharpSchemaGeneratorTests
     }
 
     [Fact]
+    public async Task Generate_FromText_IntegerEnumDefault_CompilesAndRoundTrips()
+    {
+        const string spec = """
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "T", "version": "1.0.0" },
+              "paths": {},
+              "components": {
+                "schemas": {
+                  "Config": {
+                    "type": "object",
+                    "properties": {
+                      "level": { "type": "integer", "enum": [1, 2], "default": 1 }
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public Level? Level { get; init; } = (Level)1;", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("= 1;", generatedCode, StringComparison.Ordinal);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+                using System.Text.Json;
+                using GeneratedModels;
+
+                var config = new Config();
+                Console.WriteLine((int)(config.Level ?? 0));
+                Console.WriteLine(JsonSerializer.Serialize(config));
+                Config? deserialized = JsonSerializer.Deserialize<Config>("{\"level\":2}");
+                Console.WriteLine((int)(deserialized?.Level ?? 0));
+                """);
+
+        Assert.Equal("1", lines[^3]);
+        Assert.Equal("{\"level\":1}", lines[^2]);
+        Assert.Equal("2", lines[^1]);
+    }
+
+    [Fact]
     public async Task Generate_FromText_PropertyNameWithBackslash_RoundTripsWithSystemTextJsonDefaults()
     {
         const string spec = """
