@@ -121,7 +121,7 @@ internal sealed class RecordEmitter
             typeName = _typeResolver.ResolveWithNullability(propertySchema, isRequired);
         }
 
-        _validationAttributes.Emit(propertySchema);
+        _validationAttributes.Emit(propertySchema, typeName);
 
         if (!_options.OmitJsonPropertyNameAttributes && jsonName != null)
         {
