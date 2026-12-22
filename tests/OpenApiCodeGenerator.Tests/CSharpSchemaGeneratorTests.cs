@@ -640,9 +640,92 @@ public class CSharpSchemaGeneratorTests
         string generatedCode = generator.GenerateFromText(spec);
 
         Assert.Contains("public enum HttpStatusCode", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("public enum HttpStatusCode :", generatedCode, StringComparison.Ordinal);
         Assert.Contains("_200 = 200", generatedCode, StringComparison.Ordinal);
         Assert.Contains("_404 = 404", generatedCode, StringComparison.Ordinal);
         Assert.Contains("_500 = 500", generatedCode, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_Int64IntegerEnumOutsideIntRange_Compiles()
+    {
+        const string spec = """
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "T", "version": "1.0.0" },
+              "paths": {},
+              "components": {
+                "schemas": {
+                  "BigEnum": {
+                    "type": "integer",
+                    "format": "int64",
+                    "enum": [2147483648]
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public enum BigEnum : long", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("_2147483648 = 2147483648", generatedCode, StringComparison.Ordinal);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_Int64AndOutOfIntEnums_Compile()
+    {
+        const string spec = """
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "T", "version": "1.0.0" },
+              "paths": {},
+              "components": {
+                "schemas": {
+                  "NegativeEnum": {
+                    "type": "integer",
+                    "format": "int64",
+                    "enum": [-2147483649]
+                  },
+                  "NoFormatEnum": {
+                    "type": "integer",
+                    "enum": [2147483648, -2147483649]
+                  },
+                  "Container": {
+                    "type": "object",
+                    "properties": {
+                      "BigValue": {
+                        "type": "integer",
+                        "format": "int64",
+                        "enum": [2147483648]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public enum NegativeEnum : long", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("Minus2147483649 = -2147483649", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public enum NoFormatEnum : long", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public enum BigValue : long", generatedCode, StringComparison.Ordinal);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true);
     }
 
     [Fact]

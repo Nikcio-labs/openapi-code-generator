@@ -22,14 +22,18 @@ internal sealed class EnumEmitter
         _docComments.Emit(schema.Description);
         _docComments.EmitObsolete(schema);
 
-        if (SchemaClassifier.HasTypeFlag(schema, JsonSchemaType.String))
+        bool isStringEnum = SchemaClassifier.HasTypeFlag(schema, JsonSchemaType.String);
+        bool isIntegerEnum = SchemaClassifier.HasTypeFlag(schema, JsonSchemaType.Integer);
+        List<string> enumValues = SchemaInspector.ExtractEnumValues(schema);
+        string underlyingType = isIntegerEnum ? ResolveIntegerUnderlyingType(schema, enumValues) : "";
+
+        if (isStringEnum)
         {
             _writer.AppendLine($"[JsonConverter(typeof(JsonStringEnumConverter<{typeName}>))]");
         }
 
-        _writer.AppendBlock($"public enum {typeName}", () =>
+        _writer.AppendBlock($"public enum {typeName}{underlyingType}", () =>
         {
-            List<string> enumValues = SchemaInspector.ExtractEnumValues(schema);
             string[] memberNames = new string[enumValues.Count];
             var usedMemberNames = new NameRegistry();
 
@@ -45,12 +49,16 @@ internal sealed class EnumEmitter
                 string memberName = memberNames[i];
                 bool isLast = i == enumValues.Count - 1;
 
-                if (SchemaClassifier.HasTypeFlag(schema, JsonSchemaType.String))
+                if (isStringEnum)
                 {
                     _writer.AppendLine($"[JsonStringEnumMemberName(\"{CSharpEscaping.EscapeStringLiteral(rawValue)}\")]");
                 }
 
-                if ((SchemaClassifier.HasTypeFlag(schema, JsonSchemaType.Integer) || SchemaClassifier.HasTypeFlag(schema, JsonSchemaType.Number))
+                if (isIntegerEnum && long.TryParse(rawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+                {
+                    _writer.Append($"{memberName} = {rawValue}");
+                }
+                else if (SchemaClassifier.HasTypeFlag(schema, JsonSchemaType.Number)
                     && double.TryParse(rawValue, NumberStyles.Any, CultureInfo.InvariantCulture, out _))
                 {
                     _writer.Append($"{memberName} = {rawValue}");
@@ -64,5 +72,24 @@ internal sealed class EnumEmitter
             }
         });
         _writer.AppendLine();
+    }
+
+    private static string ResolveIntegerUnderlyingType(IOpenApiSchema schema, List<string> enumValues)
+    {
+        if (string.Equals(schema.Format, "int64", StringComparison.OrdinalIgnoreCase))
+        {
+            return " : long";
+        }
+
+        foreach (string value in enumValues)
+        {
+            if (!long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long parsed)
+                || parsed is < int.MinValue or > int.MaxValue)
+            {
+                return " : long";
+            }
+        }
+
+        return "";
     }
 }

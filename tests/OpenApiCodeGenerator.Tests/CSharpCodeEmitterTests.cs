@@ -340,9 +340,130 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public enum HttpStatusCode", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public enum HttpStatusCode :", result, StringComparison.Ordinal);
         Assert.Contains("_200 = 200", result, StringComparison.Ordinal);
         Assert.Contains("_404 = 404", result, StringComparison.Ordinal);
         Assert.Contains("_500 = 500", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_Int64IntegerEnum_WithPositiveOutOfIntValue_UsesLongUnderlyingType()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["BigEnum"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Integer,
+                Format = "int64",
+                Enum =
+                [
+                    (JsonNode)2147483648L
+                ]
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public enum BigEnum : long", result, StringComparison.Ordinal);
+        Assert.Contains("_2147483648 = 2147483648", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_Int64IntegerEnum_WithNegativeOutOfIntValue_UsesLongUnderlyingType()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["BigEnum"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Integer,
+                Format = "int64",
+                Enum =
+                [
+                    (JsonNode)(-2147483649L)
+                ]
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public enum BigEnum : long", result, StringComparison.Ordinal);
+        Assert.Contains("Minus2147483649 = -2147483649", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_IntegerEnum_WithValueOutsideIntRangeWithoutInt64Format_UsesLongUnderlyingType()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["BigEnum"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Integer,
+                Enum =
+                [
+                    (JsonNode)2147483648L,
+                    (JsonNode)(-2147483649L)
+                ]
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public enum BigEnum : long", result, StringComparison.Ordinal);
+        Assert.Contains("_2147483648 = 2147483648", result, StringComparison.Ordinal);
+        Assert.Contains("Minus2147483649 = -2147483649", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_InlineInt64IntegerEnum_WithOutOfIntValue_UsesLongUnderlyingType()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Entry"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["BigValue"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Integer,
+                        Format = "INT64",
+                        Enum =
+                        [
+                            (JsonNode)2147483648L
+                        ]
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public partial record Entry", result, StringComparison.Ordinal);
+        Assert.Contains("public enum BigValue : long", result, StringComparison.Ordinal);
+        Assert.Contains("public BigValue? BigValue { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("_2147483648 = 2147483648", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_IntegerEnum_WithValueOutsideLongRange_OmitsOutOfRangeInitializer()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["HugeEnum"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Integer,
+                Format = "int64",
+                Enum =
+                [
+                    JsonNode.Parse("9223372036854775808")!
+                ]
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public enum HugeEnum : long", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= ", result, StringComparison.Ordinal);
     }
 
     [Fact]
