@@ -33,6 +33,7 @@ internal static class GenerationPlanner
             EmitGenericTypeAliasConverters = flags.EmitGenericTypeAliasConverters,
             EmitBinaryStreamTypeAliasConverters = flags.EmitBinaryStreamTypeAliasConverters,
             EmitBinaryStreamJsonConverter = flags.EmitBinaryStreamJsonConverter,
+            EmitBinaryStreamCollectionJsonConverter = flags.EmitBinaryStreamCollectionJsonConverter,
             EmitValidationAttributes = flags.EmitValidationAttributes,
         };
     }
@@ -70,6 +71,7 @@ internal static class GenerationPlanner
         bool hasTypeAliasConverter = false;
         bool hasBinaryTypeAliasConverter = false;
         bool hasBinaryStreamProperty = false;
+        bool hasBinaryStreamCollection = false;
         bool hasValidationConstraints = false;
 
         foreach ((string schemaName, IOpenApiSchema schema) in allSchemas)
@@ -87,32 +89,62 @@ internal static class GenerationPlanner
                 }
             }
 
-            if (hasBinaryStreamProperty && (!options.EmitValidationAttributes || hasValidationConstraints))
+            if (!hasBinaryStreamProperty &&
+                !(options.InlinePrimitiveTypeAliases && SchemaClassifier.IsTypeAlias(schema)) &&
+                typeResolver.ContainsBinaryStream(schema))
             {
-                continue;
+                hasBinaryStreamProperty = true;
             }
 
-            foreach ((string propertyName, IOpenApiSchema propertySchema) in SchemaInspector.CollectProperties(schema))
+            if (!hasBinaryStreamCollection && typeResolver.RequiresBinaryStreamCollectionConverter(schema))
             {
-                if (!hasBinaryStreamProperty && typeResolver.IsBinaryStreamPropertyType(propertySchema))
+                hasBinaryStreamCollection = true;
+            }
+
+            if (!hasBinaryStreamProperty || !hasBinaryStreamCollection || (options.EmitValidationAttributes && !hasValidationConstraints))
+            {
+                foreach ((string propertyName, IOpenApiSchema propertySchema) in SchemaInspector.CollectProperties(schema))
+                {
+                    if (!hasBinaryStreamProperty && typeResolver.ContainsBinaryStream(propertySchema))
+                    {
+                        hasBinaryStreamProperty = true;
+                    }
+
+                    if (!hasBinaryStreamCollection && typeResolver.RequiresBinaryStreamCollectionConverter(propertySchema))
+                    {
+                        hasBinaryStreamCollection = true;
+                    }
+
+                    if (options.EmitValidationAttributes && !hasValidationConstraints)
+                    {
+                        string? resolvedType = SchemaClassifier.IsInlineEnum(propertySchema, knownSchemas)
+                            ? inlineEnumMap.GetValueOrDefault((schemaName, propertyName))
+                            : typeResolver.Resolve(propertySchema);
+                        if (ValidationAttributeEmitter.HasValidationConstraints(propertySchema, resolvedType))
+                        {
+                            hasValidationConstraints = true;
+                        }
+                    }
+
+                    if (hasBinaryStreamProperty && hasBinaryStreamCollection && (!options.EmitValidationAttributes || hasValidationConstraints))
+                    {
+                        break;
+                    }
+                }
+            }
+
+            if (SchemaInspector.ResolveAdditionalProperties(schema) is { } additionalProperties)
+            {
+                if (!hasBinaryStreamProperty && typeResolver.ContainsBinaryStream(additionalProperties))
                 {
                     hasBinaryStreamProperty = true;
                 }
 
-                if (options.EmitValidationAttributes && !hasValidationConstraints)
+                if (!hasBinaryStreamCollection &&
+                    (typeResolver.IsBinaryStreamPropertyType(additionalProperties) ||
+                     typeResolver.RequiresBinaryStreamCollectionConverter(additionalProperties)))
                 {
-                    string? resolvedType = SchemaClassifier.IsInlineEnum(propertySchema, knownSchemas)
-                        ? inlineEnumMap.GetValueOrDefault((schemaName, propertyName))
-                        : typeResolver.Resolve(propertySchema);
-                    if (ValidationAttributeEmitter.HasValidationConstraints(propertySchema, resolvedType))
-                    {
-                        hasValidationConstraints = true;
-                    }
-                }
-
-                if (hasBinaryStreamProperty && (!options.EmitValidationAttributes || hasValidationConstraints))
-                {
-                    break;
+                    hasBinaryStreamCollection = true;
                 }
             }
         }
@@ -121,7 +153,8 @@ internal static class GenerationPlanner
         {
             EmitGenericTypeAliasConverters = hasTypeAliasConverter,
             EmitBinaryStreamTypeAliasConverters = hasBinaryTypeAliasConverter,
-            EmitBinaryStreamJsonConverter = hasBinaryStreamProperty || hasBinaryTypeAliasConverter,
+            EmitBinaryStreamJsonConverter = hasBinaryStreamProperty || hasBinaryTypeAliasConverter || hasBinaryStreamCollection,
+            EmitBinaryStreamCollectionJsonConverter = hasBinaryStreamCollection,
             EmitValidationAttributes = hasValidationConstraints,
         };
     }
@@ -133,6 +166,8 @@ internal static class GenerationPlanner
         public required bool EmitBinaryStreamTypeAliasConverters { get; init; }
 
         public required bool EmitBinaryStreamJsonConverter { get; init; }
+
+        public required bool EmitBinaryStreamCollectionJsonConverter { get; init; }
 
         public required bool EmitValidationAttributes { get; init; }
     }

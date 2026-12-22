@@ -104,6 +104,13 @@ internal class CSharpCodeEmitter
                 _converters.EmitBinaryStreamJsonConverter();
             }
 
+            if (_plan.EmitBinaryStreamCollectionJsonConverter)
+            {
+                _converters.EmitBinaryStreamCollectionJsonConverterFactory();
+                _converters.EmitBinaryStreamListJsonConverter();
+                _converters.EmitBinaryStreamDictionaryJsonConverter();
+            }
+
             if (_plan.EmitGenericTypeAliasConverters)
             {
                 _converters.EmitGenericTypeAliasJsonConverter();

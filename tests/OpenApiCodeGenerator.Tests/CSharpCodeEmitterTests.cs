@@ -890,6 +890,129 @@ public class CSharpCodeEmitterTests
     }
 
     [Fact]
+    public void Emit_BinaryStreamArrayProperty_UsesCollectionConverterFactory()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Holder"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["files"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("using System.IO;", result, StringComparison.Ordinal);
+        Assert.Contains("using System.Text.Json;", result, StringComparison.Ordinal);
+        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamJsonConverter : JsonConverter<Stream>", result, StringComparison.Ordinal);
+        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamCollectionJsonConverterFactory : JsonConverterFactory", result, StringComparison.Ordinal);
+        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamListJsonConverter<TCollection, TElement> : JsonConverter<TCollection>", result, StringComparison.Ordinal);
+        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamDictionaryJsonConverter<TCollection, TValue> : JsonConverter<TCollection>", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonConverter(typeof(OpenApiGeneratedBinaryStreamCollectionJsonConverterFactory))]", result, StringComparison.Ordinal);
+        Assert.Contains("public IReadOnlyList<Stream>? Files { get; init; }", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_BinaryStreamDictionaryProperty_UsesCollectionConverterFactory()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Holder"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["files"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Object,
+                        AdditionalProperties = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[JsonConverter(typeof(OpenApiGeneratedBinaryStreamCollectionJsonConverterFactory))]", result, StringComparison.Ordinal);
+        Assert.Contains("public IReadOnlyDictionary<string, Stream>? Files { get; init; }", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_BinaryStreamExtensionData_UsesCollectionConverterFactory()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Holder"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["name"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                },
+                AdditionalProperties = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Array,
+                    Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains(
+            """
+                [JsonExtensionData]
+                [JsonConverter(typeof(OpenApiGeneratedBinaryStreamCollectionJsonConverterFactory))]
+                public IReadOnlyDictionary<string, IReadOnlyList<Stream>>? AdditionalProperties { get; init; }
+            """,
+            result,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_ModelPropertyContainingStream_DoesNotUseCollectionConverter()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Nested"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["files"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+                    }
+                }
+            },
+            ["Holder"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["nested"] = new OpenApiSchemaReference("Nested")
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        const string attribute = "[JsonConverter(typeof(OpenApiGeneratedBinaryStreamCollectionJsonConverterFactory))]";
+        int occurrences = result.Split(attribute, StringSplitOptions.None).Length - 1;
+        Assert.Equal(1, occurrences);
+        Assert.Contains("public Nested? Nested { get; init; }", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Emit_WithInlinePrimitiveTypeAliases_InlinesAliasUsagesAndSkipsWrapperType()
     {
         var schemas = new Dictionary<string, IOpenApiSchema>
