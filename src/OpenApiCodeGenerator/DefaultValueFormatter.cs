@@ -113,8 +113,7 @@ internal sealed class DefaultValueFormatter
 
         if (jsonValue.TryGetValue(out string? stringValue))
         {
-            bool isEnum = _enumTypeNames.Contains(baseTypeName) ||
-                (!validateType && schema is not null && SchemaClassifier.IsEnum(schema));
+            bool isEnum = IsEnumType(schema, baseTypeName, validateType);
             if (validateType && !isEnum && !IsStringCompatibleType(baseTypeName))
             {
                 return null;
@@ -174,27 +173,29 @@ internal sealed class DefaultValueFormatter
 
         if (jsonValue.TryGetValue(out int intValue))
         {
-            if (validateType && !IsNumericType(baseTypeName) && baseTypeName != "object")
+            bool isEnum = IsEnumType(schema, baseTypeName, validateType);
+            if (validateType && !isEnum && !IsNumericType(baseTypeName) && baseTypeName != "object")
             {
                 return null;
             }
 
-            return FormatIntegerLiteral(intValue, baseTypeName);
+            return FormatIntegerLiteral(intValue, baseTypeName, isEnum, forceLongSuffix: false);
         }
 
         if (jsonValue.TryGetValue(out long longValue))
         {
-            if (validateType && !IsNumericType(baseTypeName) && baseTypeName != "object")
+            bool isEnum = IsEnumType(schema, baseTypeName, validateType);
+            if (validateType && !isEnum && !IsNumericType(baseTypeName) && baseTypeName != "object")
             {
                 return null;
             }
 
-            if (validateType && baseTypeName == "int" && (longValue < int.MinValue || longValue > int.MaxValue))
+            if (validateType && !isEnum && baseTypeName == "int" && (longValue < int.MinValue || longValue > int.MaxValue))
             {
                 return null;
             }
 
-            return FormatIntegerLiteral(longValue, baseTypeName);
+            return FormatIntegerLiteral(longValue, baseTypeName, isEnum, forceLongSuffix: isEnum);
         }
 
         if (jsonValue.TryGetValue(out double doubleValue))
@@ -216,9 +217,22 @@ internal sealed class DefaultValueFormatter
         return null;
     }
 
-    private static string FormatIntegerLiteral(long value, string baseTypeName)
+    private bool IsEnumType(IOpenApiSchema? schema, string baseTypeName, bool validateType)
+    {
+        return _enumTypeNames.Contains(baseTypeName) ||
+            (!validateType && schema is not null && SchemaClassifier.IsEnum(schema));
+    }
+
+    private static string FormatIntegerLiteral(long value, string baseTypeName, bool isEnum, bool forceLongSuffix)
     {
         string formatted = value.ToString(CultureInfo.InvariantCulture);
+        if (isEnum)
+        {
+            return forceLongSuffix
+                ? $"({baseTypeName}){formatted}L"
+                : $"({baseTypeName}){formatted}";
+        }
+
         return baseTypeName == "long" ? formatted + "L" : formatted;
     }
 

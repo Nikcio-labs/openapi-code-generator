@@ -2669,6 +2669,172 @@ public class CSharpCodeEmitterTests
     }
 
     [Fact]
+    public void Emit_DefaultIntegerEnumValue_EmitsEnumCast()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Config"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "level" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["level"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Integer,
+                        Enum =
+                        [
+                            (JsonNode)1,
+                            (JsonNode)2
+                        ],
+                        Default = JsonValue.Create(1)
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public required Level Level { get; init; } = (Level)1;", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= 1;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultIntegerEnumValue_NullableProperty_EmitsEnumCast()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Config"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["level"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Integer,
+                        Enum =
+                        [
+                            (JsonNode)1,
+                            (JsonNode)2
+                        ],
+                        Default = JsonValue.Create(1)
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public Level? Level { get; init; } = (Level)1;", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= 1;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultIntegerEnumValue_TopLevelEnum_EmitsEnumCast()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["LogLevel"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Integer,
+                Enum =
+                [
+                    (JsonNode)1,
+                    (JsonNode)2
+                ]
+            },
+            ["Logger"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "level" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["level"] = new OpenApiSchemaReference("LogLevel")
+                    {
+                        Default = JsonValue.Create(1)
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public required LogLevel Level { get; init; } = (LogLevel)1;", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= 1;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultIntegerEnumValue_NullableTopLevelEnum_EmitsEnumCast()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["LogLevel"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Integer,
+                Enum =
+                [
+                    (JsonNode)1,
+                    (JsonNode)2
+                ]
+            },
+            ["Logger"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["level"] = new OpenApiSchemaReference("LogLevel")
+                    {
+                        Default = JsonValue.Create(1)
+                    }
+                }
+            }
+        };
+
+        var options = new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "TestModels",
+            DefaultNonNullable = false
+        };
+
+        string result = Generate(schemas, options);
+
+        Assert.Contains("public LogLevel? Level { get; init; } = (LogLevel)1;", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= 1;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultLongIntegerEnumValue_EmitsEnumCastWithLongSuffix()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Config"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "level" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["level"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Integer,
+                        Enum =
+                        [
+                            (JsonNode)1,
+                            (JsonNode)1024
+                        ],
+                        Default = JsonValue.Create(1024L)
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public required Level Level { get; init; } = (Level)1024L;", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= 1024;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Emit_DefaultEmptyArray_EmitsEmptyCollection()
     {
         var schemas = new Dictionary<string, IOpenApiSchema>
