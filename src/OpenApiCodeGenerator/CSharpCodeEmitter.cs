@@ -52,7 +52,7 @@ internal class CSharpCodeEmitter
                 validationAttributes,
                 defaultValues);
             _typeAliases = new TypeAliasEmitter(plan.Options, _writer, plan.TypeResolver, _docComments);
-            _unions = new UnionEmitter(plan.Options, _writer, plan.TypeNames, _docComments);
+            _unions = new UnionEmitter(plan.Options, _writer, _docComments, plan.TypeNames, plan.UnionInheritance);
         }
 
         public string Render()
@@ -136,7 +136,12 @@ internal class CSharpCodeEmitter
             }
             else if (SchemaClassifier.ShouldEmitAsRecord(schema, _plan.Schemas))
             {
-                _records.Emit(schemaName, schema, typeName);
+                _records.Emit(
+                    schemaName,
+                    schema,
+                    typeName,
+                    _plan.UnionInheritance.GetVariantBaseType(schemaName),
+                    _plan.UnionInheritance.GetVariantDiscriminatorProperty(schemaName));
             }
             else if (SchemaClassifier.IsTypeAlias(schema, _plan.Schemas))
             {
@@ -145,9 +150,9 @@ internal class CSharpCodeEmitter
                     _typeAliases.Emit(schema, typeName);
                 }
             }
-            else if (schema.OneOf is { Count: > 0 } || schema.AnyOf is { Count: > 0 })
+            else if (SchemaClassifier.IsUnion(schema))
             {
-                _unions.Emit(schema, typeName);
+                _unions.Emit(schemaName, schema, typeName);
             }
             else
             {
