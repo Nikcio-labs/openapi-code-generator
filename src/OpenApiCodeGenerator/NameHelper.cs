@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -39,7 +38,6 @@ internal static partial class NameHelper
             return ApplyTypePrefix(UnknownTypeName, prefix);
         }
 
-        // Handle $ref-style paths like "#/components/schemas/MyType"
         if (schemaName.Contains('/', StringComparison.Ordinal))
         {
             schemaName = schemaName.Split('/')[^1];
@@ -53,7 +51,6 @@ internal static partial class NameHelper
             return ApplyTypePrefix(UnknownTypeName, prefix);
         }
 
-        // Ensure starts with letter or underscore
         if (char.IsDigit(result[0]))
         {
             result = "_" + result;
@@ -67,21 +64,21 @@ internal static partial class NameHelper
     /// </summary>
     public static string ValidateTypeNamePrefix(string prefix)
     {
-        return _validatedPrefixes.GetOrAdd(prefix, p =>
+        return _validatedPrefixes.GetOrAdd(prefix, validatedPrefix =>
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(p);
+            ArgumentException.ThrowIfNullOrWhiteSpace(validatedPrefix);
 
-            if (!IsIdentifierStart(p[0]))
+            if (!IsIdentifierStart(validatedPrefix[0]))
             {
                 throw new ArgumentException("Model prefix must start with a letter or underscore.", nameof(prefix));
             }
 
-            if (p.Any(ch => !IsIdentifierPart(ch)))
+            if (validatedPrefix.Any(ch => !IsIdentifierPart(ch)))
             {
                 throw new ArgumentException("Model prefix must contain only letters, digits, or underscores.", nameof(prefix));
             }
 
-            return p;
+            return validatedPrefix;
         });
     }
 
@@ -125,7 +122,6 @@ internal static partial class NameHelper
 
         result = EscapeKeyword(result);
 
-        // CS0542: member names cannot be the same as their enclosing type
         if (enclosingTypeName != null && result == enclosingTypeName)
         {
             result += "Value";
@@ -166,11 +162,9 @@ internal static partial class NameHelper
     /// </summary>
     public static string? GetJsonPropertyName(string originalName, string propertyName)
     {
-        // Always return the original name so JSON serialization uses the original casing
         return originalName;
     }
 
-    [SuppressMessage("Globalization", "CA1308:Normalize strings to uppercase", Justification = "Intended")]
     private static string ToPascalCase(string input)
     {
         if (string.IsNullOrEmpty(input))
@@ -178,48 +172,50 @@ internal static partial class NameHelper
             return input;
         }
 
-        // Replace special characters with meaningful words before splitting.
-        // '+' is always replaced (never used as a word separator).
-        // '-' is only replaced when at the start or before a digit (negative sign, not hyphen separator).
         input = input.Replace("+", "Plus", StringComparison.Ordinal);
         input = LeadingMinusRegex().Replace(input, "Minus");
 
-        // Split on common separators: -, _, ., space, camelCase boundaries
-        string[] parts = SplitWordsRegex().Split(input)
-            .Where(p => p.Length > 0)
-            .ToArray();
+        string[] parts = [.. SplitWordsRegex().Split(input).Where(part => part.Length > 0)];
 
         if (parts.Length == 0)
         {
             return input;
         }
 
-        return string.Concat(parts.Select(p =>
+        return string.Concat(parts.Select(part =>
         {
-            // If the entire part is uppercase (e.g. "USER" from "USER_STATUS"),
-            // lowercase the tail so it becomes "User" instead of "USER".
-            // Mixed-case parts like "APIResponse" are left as-is so acronyms
-            // at camelCase boundaries are preserved (→ "MyAPIResponse").
-            bool allUpper = p.All(char.IsUpper);
-            string tail = allUpper ? p[1..].ToLowerInvariant() : p[1..];
-            return char.ToUpperInvariant(p[0]) + tail;
+            bool allUpper = part.All(char.IsUpper);
+            string tail = allUpper ? LowercaseTail(part) : part[1..];
+            return char.ToUpperInvariant(part[0]) + tail;
         }));
+    }
+
+    private static string LowercaseTail(string value)
+    {
+        if (value.Length <= 1)
+        {
+            return string.Empty;
+        }
+
+        char[] characters = value.ToCharArray(1, value.Length - 1);
+        for (int i = 0; i < characters.Length; i++)
+        {
+            characters[i] = char.ToLowerInvariant(characters[i]);
+        }
+
+        return new string(characters);
     }
 
     /// <summary>
     /// Produces a differentiated C# name from an original name whose PascalCase form
-    /// collides with another. Instead of a numeric suffix, expands special characters
-    /// (leading underscores, dots, dashes, etc.) into meaningful words like
-    /// "Underscore", "Dot", "Dash" so that <c>_id</c> becomes <c>UnderscoreId</c>
-    /// rather than <c>Id2</c>.
+    /// collides with another.
     /// </summary>
     /// <param name="originalName">The raw property/schema name from the OpenAPI spec.</param>
     /// <param name="basePascalName">The PascalCase name that collided.</param>
     /// <param name="existingNames">Already-used C# names; the result will not be in this set.</param>
-    /// <returns>A unique, meaningful name that is NOT yet added to <paramref name="existingNames"/>.</returns>
-    public static string ToDifferentiatedName(string originalName, string basePascalName, HashSet<string> existingNames)
+    /// <returns>A unique, meaningful name that is not yet added to <paramref name="existingNames"/>.</returns>
+    public static string ToDifferentiatedName(string originalName, string basePascalName, IReadOnlySet<string> existingNames)
     {
-        // Step 1: Try expanding special characters at the beginning of the original name
         string? expanded = ExpandSpecialPrefixes(originalName);
         if (expanded != null)
         {
@@ -231,7 +227,6 @@ internal static partial class NameHelper
             }
         }
 
-        // Step 2: Try expanding all special characters in the name
         string fullyExpanded = ExpandAllSpecialCharacters(originalName);
         if (fullyExpanded != originalName)
         {
@@ -243,7 +238,6 @@ internal static partial class NameHelper
             }
         }
 
-        // Step 3: Try preserving separator style as suffix (e.g., "IdSnakeCase", "IdCamelCase")
         string? styleSuffix = DetectNamingStyleSuffix(originalName);
         if (styleSuffix != null)
         {
@@ -254,7 +248,6 @@ internal static partial class NameHelper
             }
         }
 
-        // Step 4: Numeric fallback — should be very rare
         int suffix = 2;
         string fallback;
         do
@@ -267,31 +260,27 @@ internal static partial class NameHelper
     }
 
     /// <summary>
-    /// Computes a score for how "natural" an original name maps to its PascalCase form.
-    /// Lower scores mean the name is more natural. The most natural name in a collision
-    /// group should keep the clean PascalCase name; others get differentiated.
+    /// Computes a score for how naturally an original name maps to its PascalCase form.
+    /// Lower scores mean the name is more natural.
     /// </summary>
     public static int NaturalnessScore(string originalName, string pascalName)
     {
-        // Exact match is most natural (already PascalCase)
         if (originalName == pascalName)
         {
             return 0;
         }
 
-        // Only casing difference (e.g., "id" → "Id")
         if (string.Equals(originalName, pascalName, StringComparison.OrdinalIgnoreCase))
         {
             return 1;
         }
 
-        int specialCount = originalName.Count(c => !char.IsLetterOrDigit(c));
+        int specialCount = originalName.Count(ch => !char.IsLetterOrDigit(ch));
         if (specialCount > 0)
         {
             return 10 + specialCount;
         }
 
-        // Other transformations (camelCase → PascalCase, etc.)
         return 2;
     }
 
@@ -305,10 +294,6 @@ internal static partial class NameHelper
         return value == '_' || char.IsLetterOrDigit(value);
     }
 
-    /// <summary>
-    /// Replaces leading special characters with descriptive words.
-    /// Returns null if the original has no special prefix to expand.
-    /// </summary>
     private static string? ExpandSpecialPrefixes(string name)
     {
         if (string.IsNullOrEmpty(name))
@@ -316,20 +301,20 @@ internal static partial class NameHelper
             return null;
         }
 
-        var sb = new StringBuilder();
-        int i = 0;
+        var builder = new StringBuilder();
+        int index = 0;
         bool anyExpanded = false;
 
-        // Expand leading special characters
-        while (i < name.Length && !char.IsLetterOrDigit(name[i]))
+        while (index < name.Length && !char.IsLetterOrDigit(name[index]))
         {
-            string? word = CharToWord(name[i]);
+            string? word = CharToWord(name[index]);
             if (word != null)
             {
-                sb.Append(word).Append(' ');
+                builder.Append(word).Append(' ');
                 anyExpanded = true;
             }
-            i++;
+
+            index++;
         }
 
         if (!anyExpanded)
@@ -337,37 +322,34 @@ internal static partial class NameHelper
             return null;
         }
 
-        sb.Append(name[i..]);
-        return sb.ToString();
+        builder.Append(name[index..]);
+        return builder.ToString();
     }
 
-    /// <summary>
-    /// Replaces all special characters in the name with descriptive words,
-    /// surrounded by spaces so PascalCase conversion produces proper word boundaries.
-    /// </summary>
     private static string ExpandAllSpecialCharacters(string name)
     {
-        var sb = new StringBuilder();
+        var builder = new StringBuilder();
         foreach (char ch in name)
         {
             if (char.IsLetterOrDigit(ch))
             {
-                sb.Append(ch);
+                builder.Append(ch);
             }
             else
             {
                 string? word = CharToWord(ch);
                 if (word != null)
                 {
-                    sb.Append(' ').Append(word).Append(' ');
+                    builder.Append(' ').Append(word).Append(' ');
                 }
                 else
                 {
-                    sb.Append(' '); // use space as separator for unknown chars
+                    builder.Append(' ');
                 }
             }
         }
-        return sb.ToString();
+
+        return builder.ToString();
     }
 
     private static string? CharToWord(char ch)
@@ -395,9 +377,6 @@ internal static partial class NameHelper
         };
     }
 
-    /// <summary>
-    /// Detects the naming convention of the original name and returns a suffix.
-    /// </summary>
     private static string? DetectNamingStyleSuffix(string name)
     {
         if (name.Contains('_', StringComparison.Ordinal))
@@ -425,12 +404,12 @@ internal static partial class NameHelper
             return "PascalCase";
         }
 
-        if (name.Length > 0 && name.All(c => char.IsLower(c) || !char.IsLetter(c)))
+        if (name.Length > 0 && name.All(ch => char.IsLower(ch) || !char.IsLetter(ch)))
         {
             return "Lowercase";
         }
 
-        if (name.Length > 0 && name.All(c => char.IsUpper(c) || !char.IsLetter(c)))
+        if (name.Length > 0 && name.All(ch => char.IsUpper(ch) || !char.IsLetter(ch)))
         {
             return "Uppercase";
         }

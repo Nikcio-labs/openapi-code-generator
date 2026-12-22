@@ -1,7 +1,3 @@
-#pragma warning disable CA1031 // Do not catch general exception types
-#pragma warning disable CA1303 // Do not pass literals as localized parameters
-
-using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics;
 using OpenApiCodeGenerator;
 
@@ -70,7 +66,6 @@ foreach ((string? name, string source) in specifications)
         Console.WriteLine($"FAIL ({sw.Elapsed.TotalSeconds:F1}s)");
         Console.WriteLine($"    Error: {ex.Message}");
 
-        // Write error report
         string errorPath = Path.Combine(outputDir, $"{name}.error.txt");
         await File.WriteAllTextAsync(errorPath, $"Source: {source}\n\n{ex}").ConfigureAwait(false);
         failed++;
@@ -127,7 +122,6 @@ static string NameToNamespace(string name)
     }));
 }
 
-[SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "Stream ownership is transferred to the caller.")]
 static async Task<Stream> OpenSpecificationStreamAsync(HttpClient httpClient, string source)
 {
     if (File.Exists(source))

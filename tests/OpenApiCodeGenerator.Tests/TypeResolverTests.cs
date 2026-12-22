@@ -8,7 +8,7 @@ namespace OpenApiCodeGenerator.Tests;
 /// </summary>
 public class TypeResolverTests
 {
-    private static TypeResolver CreateResolver(GeneratorOptions? options = null, IDictionary<string, IOpenApiSchema>? schemas = null)
+    private static TypeResolver CreateResolver(GeneratorOptions? options = null, IReadOnlyDictionary<string, IOpenApiSchema>? schemas = null)
     {
         return new TypeResolver(options ?? new GeneratorOptions(), schemas ?? new Dictionary<string, IOpenApiSchema>());
     }
@@ -216,8 +216,7 @@ public class TypeResolverTests
     {
         TypeResolver resolver = CreateResolver();
         var schema = new OpenApiSchema { Type = JsonSchemaType.Object };
-        // In OpenAPI 3.0, additionalProperties defaults to true, so an empty
-        // type:object is a free-form map.
+
         Assert.Equal("IReadOnlyDictionary<string, object?>", resolver.Resolve(schema));
     }
 
@@ -239,7 +238,6 @@ public class TypeResolverTests
     [Fact]
     public void Resolve_InlineObjectWithRegistration_ReturnsRegisteredTypeName()
     {
-        TypeResolver resolver = CreateResolver();
         var inlineSchema = new OpenApiSchema
         {
             Type = JsonSchemaType.Object,
@@ -248,14 +246,19 @@ public class TypeResolverTests
                 ["name"] = new OpenApiSchema { Type = JsonSchemaType.String }
             }
         };
-        resolver.RegisterInlineObjectType(inlineSchema, "UserPermissions");
+        var resolver = new TypeResolver(
+            new GeneratorOptions(),
+            new Dictionary<string, IOpenApiSchema>(),
+            new Dictionary<IOpenApiSchema, string>(ReferenceEqualityComparer.Instance)
+            {
+                [inlineSchema] = "UserPermissions"
+            });
         Assert.Equal("UserPermissions", resolver.Resolve(inlineSchema));
     }
 
     [Fact]
     public void Resolve_InlineObjectWithoutExplicitType_WithRegistration_ReturnsRegisteredTypeName()
     {
-        TypeResolver resolver = CreateResolver();
         var inlineSchema = new OpenApiSchema
         {
             Properties = new Dictionary<string, IOpenApiSchema>
@@ -263,7 +266,13 @@ public class TypeResolverTests
                 ["name"] = new OpenApiSchema { Type = JsonSchemaType.String }
             }
         };
-        resolver.RegisterInlineObjectType(inlineSchema, "UserMetadata");
+        var resolver = new TypeResolver(
+            new GeneratorOptions(),
+            new Dictionary<string, IOpenApiSchema>(),
+            new Dictionary<IOpenApiSchema, string>(ReferenceEqualityComparer.Instance)
+            {
+                [inlineSchema] = "UserMetadata"
+            });
         Assert.Equal("UserMetadata", resolver.Resolve(inlineSchema));
     }
 
@@ -321,9 +330,9 @@ public class TypeResolverTests
         var schema = new OpenApiSchema
         {
             Type = JsonSchemaType.String,
-            Enum = new List<JsonNode> { (JsonNode) "a", (JsonNode) "b" }
+            Enum = [(JsonNode) "a", (JsonNode) "b"]
         };
-        Assert.True(TypeResolver.IsEnum(schema));
+        Assert.True(SchemaClassifier.IsEnum(schema));
     }
 
     [Fact]
@@ -331,11 +340,11 @@ public class TypeResolverTests
     {
         var schema = new OpenApiSchema
         {
-            Enum = new List<JsonNode> { (JsonNode) "info", (JsonNode) "warning" }
+            Enum = [(JsonNode) "info", (JsonNode) "warning"]
         };
 
-        Assert.Equal(JsonSchemaType.String, TypeResolver.GetBaseType(schema));
-        Assert.True(TypeResolver.IsEnum(schema));
+        Assert.Equal(JsonSchemaType.String, SchemaClassifier.GetBaseType(schema));
+        Assert.True(SchemaClassifier.IsEnum(schema));
     }
 
     [Fact]
@@ -343,11 +352,11 @@ public class TypeResolverTests
     {
         var schema = new OpenApiSchema
         {
-            Enum = new List<JsonNode> { (JsonNode) 1, (JsonNode) 2 }
+            Enum = [(JsonNode) 1, (JsonNode) 2]
         };
 
-        Assert.Equal(JsonSchemaType.Integer, TypeResolver.GetBaseType(schema));
-        Assert.True(TypeResolver.IsEnum(schema));
+        Assert.Equal(JsonSchemaType.Integer, SchemaClassifier.GetBaseType(schema));
+        Assert.True(SchemaClassifier.IsEnum(schema));
     }
 
     [Fact]
@@ -355,11 +364,11 @@ public class TypeResolverTests
     {
         var schema = new OpenApiSchema
         {
-            Enum = new List<JsonNode> { (JsonNode) "info", (JsonNode) 1 }
+            Enum = [(JsonNode) "info", (JsonNode) 1]
         };
 
-        Assert.Null(TypeResolver.GetBaseType(schema));
-        Assert.False(TypeResolver.IsEnum(schema));
+        Assert.Null(SchemaClassifier.GetBaseType(schema));
+        Assert.False(SchemaClassifier.IsEnum(schema));
     }
 
     [Fact]
@@ -367,25 +376,25 @@ public class TypeResolverTests
     {
         var schema = new OpenApiSchema
         {
-            Enum = new List<JsonNode> { (JsonNode) 1.5, (JsonNode) 2.5 }
+            Enum = [(JsonNode) 1.5, (JsonNode) 2.5]
         };
 
-        Assert.Null(TypeResolver.GetBaseType(schema));
-        Assert.False(TypeResolver.IsEnum(schema));
+        Assert.Null(SchemaClassifier.GetBaseType(schema));
+        Assert.False(SchemaClassifier.IsEnum(schema));
     }
 
     [Fact]
     public void IsEnum_NoEnum_ReturnsFalse()
     {
         var schema = new OpenApiSchema { Type = JsonSchemaType.String };
-        Assert.False(TypeResolver.IsEnum(schema));
+        Assert.False(SchemaClassifier.IsEnum(schema));
     }
 
     [Fact]
     public void IsTypeAlias_SimpleString_ReturnsTrue()
     {
         var schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uuid" };
-        Assert.True(TypeResolver.IsTypeAlias(schema));
+        Assert.True(SchemaClassifier.IsTypeAlias(schema));
     }
 
     [Fact]
@@ -419,7 +428,7 @@ public class TypeResolverTests
                 ["name"] = new OpenApiSchema { Type = JsonSchemaType.String }
             }
         };
-        Assert.False(TypeResolver.IsTypeAlias(schema));
+        Assert.False(SchemaClassifier.IsTypeAlias(schema));
     }
 
     #endregion
@@ -435,7 +444,7 @@ public class TypeResolverTests
             Type = JsonSchemaType.String,
             Default = JsonValue.Create("hello")
         };
-        // Optional but has a default, so should be non-nullable when DefaultNonNullable is true
+
         Assert.Equal("string", resolver.ResolveWithNullability(schema, isRequired: false));
     }
 
@@ -448,7 +457,7 @@ public class TypeResolverTests
             Type = JsonSchemaType.String,
             Default = JsonValue.Create("hello")
         };
-        // DefaultNonNullable is off, so optional property is still nullable
+
         Assert.Equal("string?", resolver.ResolveWithNullability(schema, isRequired: false));
     }
 
@@ -457,7 +466,7 @@ public class TypeResolverTests
     {
         TypeResolver resolver = CreateResolver(new GeneratorOptions { DefaultNonNullable = true });
         var schema = new OpenApiSchema { Type = JsonSchemaType.String };
-        // No default value, so still nullable even with DefaultNonNullable on
+
         Assert.Equal("string?", resolver.ResolveWithNullability(schema, isRequired: false));
     }
 

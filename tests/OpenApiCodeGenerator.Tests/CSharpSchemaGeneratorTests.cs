@@ -43,6 +43,9 @@ public class CSharpSchemaGeneratorTests
                     <TargetFramework>net10.0</TargetFramework>
                     <ImplicitUsings>enable</ImplicitUsings>
                     <Nullable>enable</Nullable>
+                    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+                    <CodeAnalysisTreatWarningsAsErrors>false</CodeAnalysisTreatWarningsAsErrors>
+                    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
                   </PropertyGroup>
                 </Project>
                 """).ConfigureAwait(false);
@@ -117,7 +120,9 @@ public class CSharpSchemaGeneratorTests
                     <ImplicitUsings>{{(implicitUsings ? "enable" : "disable")}}</ImplicitUsings>
                     <Nullable>enable</Nullable>
                     <TreatWarningsAsErrors>{{(treatWarningsAsErrors ? "true" : "false")}}</TreatWarningsAsErrors>
+                    <CodeAnalysisTreatWarningsAsErrors>{{(treatWarningsAsErrors ? "true" : "false")}}</CodeAnalysisTreatWarningsAsErrors>
                     <AnalysisMode>All</AnalysisMode>
+                    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
                   </PropertyGroup>
                 </Project>
                 """).ConfigureAwait(false);
@@ -183,7 +188,6 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromFile(GetFixturePath("comprehensive-api.json"));
 
-        // Records
         Assert.Contains("public partial record User", result, StringComparison.Ordinal);
         Assert.Contains("public partial record Address", result, StringComparison.Ordinal);
         Assert.Contains("public partial record PaginatedResponse", result, StringComparison.Ordinal);
@@ -201,19 +205,15 @@ public class CSharpSchemaGeneratorTests
         Assert.Contains("public partial record ArrayTypes", result, StringComparison.Ordinal);
         Assert.Contains("public partial record DictionaryTypes", result, StringComparison.Ordinal);
 
-        // Enums
         Assert.Contains("public enum UserStatus", result, StringComparison.Ordinal);
         Assert.Contains("public enum Priority", result, StringComparison.Ordinal);
         Assert.Contains("public enum HttpStatusCode", result, StringComparison.Ordinal);
 
-        // allOf inheritance
         Assert.Contains("public partial record Cat : Pet", result, StringComparison.Ordinal);
         Assert.Contains("public partial record Dog : Pet", result, StringComparison.Ordinal);
 
-        // oneOf with discriminator
         Assert.Contains("public abstract partial record Shape", result, StringComparison.Ordinal);
 
-        // Namespace
         Assert.Contains("namespace ComprehensiveApi;", result, StringComparison.Ordinal);
     }
 
@@ -227,12 +227,10 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromFile(GetFixturePath("comprehensive-api.json"));
 
-        // User has required id, name, email, status
         Assert.Contains("public required int Id { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("public required string Name { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("public required string Email { get; init; }", result, StringComparison.Ordinal);
 
-        // Optional property age on User should be nullable
         Assert.Contains("public int? Age { get; init; }", result, StringComparison.Ordinal);
     }
 
@@ -246,10 +244,8 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromFile(GetFixturePath("comprehensive-api.json"));
 
-        // Required + nullable: should have required keyword but nullable type
         Assert.Contains("public required string? RequiredNullable { get; init; }", result, StringComparison.Ordinal);
 
-        // Required + non-nullable: should have required keyword with non-nullable type
         Assert.Contains("public required string RequiredNonNullable { get; init; }", result, StringComparison.Ordinal);
     }
 
@@ -323,7 +319,6 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromFile(GetFixturePath("comprehensive-api.json"));
 
-        // StringFormats schema
         Assert.Contains("public required DateTimeOffset DateTime { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("public required DateOnly Date { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("public required Guid Uuid { get; init; }", result, StringComparison.Ordinal);
@@ -1264,12 +1259,10 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromFile(GetFixturePath("comprehensive-api.json"));
 
-        // Basic structural validity checks
         Assert.Contains("#nullable enable", result, StringComparison.Ordinal);
         Assert.Contains("using System.Text.Json.Serialization;", result, StringComparison.Ordinal);
         Assert.Contains("namespace ValidCSharp;", result, StringComparison.Ordinal);
 
-        // Brackets should be balanced
         int openBraces = result.Count(c => c == '{');
         int closeBraces = result.Count(c => c == '}');
         Assert.Equal(openBraces, closeBraces);
@@ -1354,7 +1347,6 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromFile(GetFixturePath("umbraco-management-api.json"));
 
-        // Content models
         Assert.Contains("public partial record ContentItemResponseModel", result, StringComparison.Ordinal);
         Assert.Contains("public partial record ContentTypeReferenceModel", result, StringComparison.Ordinal);
         Assert.Contains("public partial record ContentValueModel", result, StringComparison.Ordinal);
@@ -1363,17 +1355,13 @@ public class CSharpSchemaGeneratorTests
         Assert.Contains("public partial record CreateContentRequestModel", result, StringComparison.Ordinal);
         Assert.Contains("public partial record UpdateContentRequestModel", result, StringComparison.Ordinal);
 
-        // Media
         Assert.Contains("public partial record MediaItemResponseModel", result, StringComparison.Ordinal);
 
-        // Content types
         Assert.Contains("public partial record ContentTypeResponseModel", result, StringComparison.Ordinal);
         Assert.Contains("public partial record PropertyTypeModel", result, StringComparison.Ordinal);
 
-        // Users
         Assert.Contains("public partial record UserResponseModel", result, StringComparison.Ordinal);
 
-        // Enums
         Assert.Contains("public enum ContentVariantState", result, StringComparison.Ordinal);
         Assert.Contains("public enum CompositionType", result, StringComparison.Ordinal);
         Assert.Contains("public enum PropertyGroupType", result, StringComparison.Ordinal);
@@ -1382,15 +1370,12 @@ public class CSharpSchemaGeneratorTests
         Assert.Contains("public enum ServerStatus", result, StringComparison.Ordinal);
         Assert.Contains("public enum HealthCheckResultType", result, StringComparison.Ordinal);
 
-        // Health checks
         Assert.Contains("public partial record HealthCheckGroupResponseModel", result, StringComparison.Ordinal);
         Assert.Contains("public partial record HealthCheckModel", result, StringComparison.Ordinal);
         Assert.Contains("public partial record HealthCheckResultResponseModel", result, StringComparison.Ordinal);
 
-        // Problem details
         Assert.Contains("public partial record ProblemDetails", result, StringComparison.Ordinal);
 
-        // Namespace
         Assert.Contains("namespace Umbraco.Api.Models;", result, StringComparison.Ordinal);
     }
 
@@ -1404,10 +1389,8 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromFile(GetFixturePath("umbraco-management-api.json"));
 
-        // Required properties
         Assert.Contains("public required Guid Id { get; init; }", result, StringComparison.Ordinal);
 
-        // Required ref properties
         Assert.Contains("public required ContentTypeReferenceModel ContentType { get; init; }", result, StringComparison.Ordinal);
     }
 
@@ -1421,11 +1404,6 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromFile(GetFixturePath("umbraco-management-api.json"));
 
-        // ContentValueModel.culture is nullable
-        // ContentVariantModel.publishDate is nullable + optional date-time
-        // ContentTypeResponseModel.description is nullable
-
-        // The generated code should handle these nullable patterns
         Assert.Contains("Culture", result, StringComparison.Ordinal);
         Assert.Contains("Segment", result, StringComparison.Ordinal);
     }
@@ -1440,13 +1418,11 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromFile(GetFixturePath("umbraco-management-api.json"));
 
-        // ContentVariantState enum
         Assert.Contains("Draft", result, StringComparison.Ordinal);
         Assert.Contains("Published", result, StringComparison.Ordinal);
         Assert.Contains("PublishedPendingChanges", result, StringComparison.Ordinal);
         Assert.Contains("NotCreated", result, StringComparison.Ordinal);
 
-        // UserState enum
         Assert.Contains("Active", result, StringComparison.Ordinal);
         Assert.Contains("Disabled", result, StringComparison.Ordinal);
         Assert.Contains("LockedOut", result, StringComparison.Ordinal);
@@ -1738,7 +1714,6 @@ public class CSharpSchemaGeneratorTests
 
         string generatedCode = generator.GenerateFromText(spec);
 
-        // Verify the inline object is hoisted
         Assert.Contains("public partial record IntegrationPermissions", generatedCode, StringComparison.Ordinal);
         Assert.Contains("public required IntegrationPermissions Permissions { get; init; }", generatedCode, StringComparison.Ordinal);
         Assert.DoesNotContain("public required object Permissions", generatedCode, StringComparison.Ordinal);
@@ -2014,7 +1989,6 @@ public class CSharpSchemaGeneratorTests
     [Fact]
     public async Task Generate_FromText_OneOfNullAndRef_GeneratesNullableReference()
     {
-        // ASP.NET Core 10 emits nullable reference properties in OpenAPI 3.1 this way.
         const string spec = """
                         {
                             "openapi": "3.1.1",
@@ -2287,7 +2261,6 @@ public class CSharpSchemaGeneratorTests
     [Fact]
     public void GenerateFromText_InvalidSpecWithNoSchemas_Throws()
     {
-        // Completely invalid JSON that isn't an OpenAPI spec
         string spec = "{ \"not\": \"openapi\" }";
 
         var generator = new CSharpSchemaGenerator();
@@ -2479,10 +2452,9 @@ public class CSharpSchemaGeneratorTests
         });
         string result = generator.GenerateFromText(spec);
 
-        // A and B should both be included (B is a dependency of A)
         Assert.Contains("public partial record A", result, StringComparison.Ordinal);
         Assert.Contains("public partial record B", result, StringComparison.Ordinal);
-        // C should NOT be included
+
         Assert.DoesNotContain("public partial record C", result, StringComparison.Ordinal);
     }
 
