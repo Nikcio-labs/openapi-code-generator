@@ -87,6 +87,21 @@ public sealed class CSharpSchemaGenerator
     {
         ArgumentNullException.ThrowIfNull(schemas);
 
+        string[] nullSchemaNames =
+        [
+            .. schemas
+                .Where(entry => entry.Value is null)
+                .Select(entry => entry.Key)
+                .OrderBy(name => name, StringComparer.Ordinal)
+        ];
+
+        if (nullSchemaNames.Length > 0)
+        {
+            string names = string.Join(", ", nullSchemaNames);
+            throw new InvalidOperationException(
+                $"OpenAPI specification contains unsupported schema(s) with no schema definition (for example boolean schemas): {names}");
+        }
+
         IDictionary<string, IOpenApiSchema> selectedSchemas = SchemaSelector.Select(schemas, _options.IncludeSchemas);
         GenerationPlan plan = GenerationPlanner.Build(_options, selectedSchemas);
         var emitter = new CSharpCodeEmitter(plan);
