@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.OpenApi;
 using OpenApiCodeGenerator;
 
 namespace OpenApiCodeGenerator.Cli;
@@ -48,22 +49,64 @@ internal static class CliApplication
         if (invocation.InputPath.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
             invocation.InputPath.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
-            using var httpClient = new HttpClient();
-            httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("OpenApiCodeGen/1.0");
-            using HttpResponseMessage httpResponse = await httpClient.GetAsync(new Uri(invocation.InputPath)).ConfigureAwait(false);
-            httpResponse.EnsureSuccessStatusCode();
-            using Stream remoteStream = await httpResponse.Content.ReadAsStreamAsync().ConfigureAwait(false);
-            return await GenerateFromStreamAsync(remoteStream, invocation).ConfigureAwait(false);
+            return await GenerateFromUrlAsync(invocation).ConfigureAwait(false);
         }
 
         if (!File.Exists(invocation.InputPath))
         {
-            await Console.Error.WriteLineAsync($"Error: Input file not found: {invocation.InputPath}").ConfigureAwait(false);
+            await WriteErrorAsync($"Input file not found: {invocation.InputPath}").ConfigureAwait(false);
             return 1;
         }
 
-        using FileStream fileStream = File.OpenRead(invocation.InputPath);
-        return await GenerateFromStreamAsync(fileStream, invocation).ConfigureAwait(false);
+        try
+        {
+            using FileStream fileStream = File.OpenRead(invocation.InputPath);
+            return await GenerateFromStreamAsync(fileStream, invocation).ConfigureAwait(false);
+        }
+        catch (IOException exception)
+        {
+            await WriteErrorAsync($"Could not read input file '{invocation.InputPath}': {exception.Message}").ConfigureAwait(false);
+            return 1;
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            await WriteErrorAsync($"Could not read input file '{invocation.InputPath}': {exception.Message}").ConfigureAwait(false);
+            return 1;
+        }
+    }
+
+    private static async Task<int> GenerateFromUrlAsync(CliInvocation invocation)
+    {
+        Uri uri;
+        try
+        {
+            uri = new Uri(invocation.InputPath);
+        }
+        catch (UriFormatException exception)
+        {
+            await WriteErrorAsync($"Invalid URL '{invocation.InputPath}': {exception.Message}").ConfigureAwait(false);
+            return 1;
+        }
+
+        try
+        {
+            using var httpClient = new HttpClient();
+            httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("OpenApiCodeGen/1.0");
+            using HttpResponseMessage httpResponse = await httpClient.GetAsync(uri).ConfigureAwait(false);
+            httpResponse.EnsureSuccessStatusCode();
+            using Stream remoteStream = await httpResponse.Content.ReadAsStreamAsync().ConfigureAwait(false);
+            return await GenerateFromStreamAsync(remoteStream, invocation).ConfigureAwait(false);
+        }
+        catch (HttpRequestException exception)
+        {
+            await WriteErrorAsync($"Failed to fetch '{invocation.InputPath}': {exception.Message}").ConfigureAwait(false);
+            return 1;
+        }
+        catch (IOException exception)
+        {
+            await WriteErrorAsync($"Failed to fetch '{invocation.InputPath}': {exception.Message}").ConfigureAwait(false);
+            return 1;
+        }
     }
 
     private static async Task<int> GenerateFromStreamAsync(Stream inputStream, CliInvocation invocation)
@@ -72,35 +115,66 @@ internal static class CliApplication
         {
             var generator = new CSharpSchemaGenerator(invocation.Options);
             string code = generator.GenerateFromStream(inputStream);
-
-            if (invocation.OutputPath != null)
-            {
-                string? directory = Path.GetDirectoryName(invocation.OutputPath);
-                if (!string.IsNullOrEmpty(directory))
-                {
-                    Directory.CreateDirectory(directory);
-                }
-
-                await File.WriteAllTextAsync(invocation.OutputPath, code).ConfigureAwait(false);
-                Console.WriteLine($"Generated: {invocation.OutputPath}");
-            }
-            else
-            {
-                Console.Write(code);
-            }
-
-            return 0;
+            return await WriteOutputAsync(code, invocation).ConfigureAwait(false);
         }
         catch (ArgumentException exception)
         {
-            await Console.Error.WriteLineAsync($"Error: {exception.Message}").ConfigureAwait(false);
+            await WriteErrorAsync(exception.Message).ConfigureAwait(false);
             return 1;
         }
         catch (InvalidOperationException exception)
         {
-            await Console.Error.WriteLineAsync($"Error: {exception.Message}").ConfigureAwait(false);
+            await WriteErrorAsync(exception.Message).ConfigureAwait(false);
             return 1;
         }
+        catch (OpenApiException exception)
+        {
+            await WriteErrorAsync(exception.Message).ConfigureAwait(false);
+            return 1;
+        }
+        catch (OpenApiUnsupportedSpecVersionException exception)
+        {
+            await WriteErrorAsync(exception.Message).ConfigureAwait(false);
+            return 1;
+        }
+    }
+
+    private static async Task<int> WriteOutputAsync(string code, CliInvocation invocation)
+    {
+        if (invocation.OutputPath is null)
+        {
+            Console.Write(code);
+            return 0;
+        }
+
+        try
+        {
+            string? directory = Path.GetDirectoryName(invocation.OutputPath);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            await File.WriteAllTextAsync(invocation.OutputPath, code).ConfigureAwait(false);
+        }
+        catch (IOException exception)
+        {
+            await WriteErrorAsync($"Could not write output file '{invocation.OutputPath}': {exception.Message}").ConfigureAwait(false);
+            return 1;
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            await WriteErrorAsync($"Could not write output file '{invocation.OutputPath}': {exception.Message}").ConfigureAwait(false);
+            return 1;
+        }
+
+        Console.WriteLine($"Generated: {invocation.OutputPath}");
+        return 0;
+    }
+
+    private static async Task WriteErrorAsync(string message)
+    {
+        await Console.Error.WriteLineAsync($"Error: {message}").ConfigureAwait(false);
     }
 
     internal static string GetVersion()
