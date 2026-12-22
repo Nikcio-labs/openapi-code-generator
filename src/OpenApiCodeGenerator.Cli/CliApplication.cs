@@ -103,9 +103,9 @@ internal static class CliApplication
         }
     }
 
-    private static string GetVersion()
+    internal static string GetVersion()
     {
-        Assembly assembly = typeof(CSharpSchemaGenerator).Assembly;
+        Assembly assembly = typeof(CliApplication).Assembly;
         Version? version = assembly.GetName().Version;
         return $"openapi-codegen {version?.ToString(3) ?? "1.0.0"}";
     }
