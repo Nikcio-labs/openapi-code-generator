@@ -2538,6 +2538,82 @@ public class CSharpSchemaGeneratorTests
         Assert.Contains("<< is not a valid property at #/components/schemas/B", exception.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("true", "Anything")]
+    [InlineData("false", "Nothing")]
+    public void GenerateFromText_BooleanSchema_ThrowsCleanError(string booleanLiteral, string schemaName)
+    {
+        string spec = $$"""
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "Bool schema", "version": "1.0.0" },
+              "components": {
+                "schemas": {
+                  "{{schemaName}}": {{booleanLiteral}}
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator();
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => generator.GenerateFromText(spec));
+
+        Assert.Contains(schemaName, exception.Message, StringComparison.Ordinal);
+        Assert.Contains("boolean", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("unsupported", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("NullReferenceException", exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GenerateFromText_MixedBooleanAndValidSchemas_ThrowsCleanError()
+    {
+        string spec = """
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "Mixed schema", "version": "1.0.0" },
+              "components": {
+                "schemas": {
+                  "Good": {
+                    "type": "object",
+                    "properties": {
+                      "name": { "type": "string" }
+                    }
+                  },
+                  "Anything": true
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator();
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => generator.GenerateFromText(spec));
+
+        Assert.Contains("Anything", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("boolean", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("unsupported", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("NullReferenceException", exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GenerateFromSchemas_NullSchemaEntry_ThrowsCleanError()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Anything"] = null!
+        };
+
+        var generator = new CSharpSchemaGenerator();
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => generator.GenerateFromSchemas(schemas));
+
+        Assert.Contains("Anything", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("boolean", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("unsupported", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("NullReferenceException", exception.ToString(), StringComparison.Ordinal);
+    }
+
     #endregion
     #region Circular References
 
