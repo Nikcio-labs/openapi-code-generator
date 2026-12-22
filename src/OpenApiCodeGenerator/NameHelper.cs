@@ -95,12 +95,23 @@ internal static partial class NameHelper
         return ValidateTypeNamePrefix(prefix) + typeName;
     }
 
+    private static readonly HashSet<string> _recordSynthesizedMemberNames =
+    [
+        "Clone",
+        "Equals",
+        "EqualityContract",
+        "GetHashCode",
+        "PrintMembers",
+        "ToString"
+    ];
+
     /// <summary>
     /// Convert an OpenAPI property name to a valid C# property name (PascalCase).
     /// </summary>
     /// <param name="propertyName">The original property name from the OpenAPI spec.</param>
     /// <param name="enclosingTypeName">The C# type name of the enclosing record/class, used to detect CS0542 collisions.</param>
-    public static string ToPropertyName(string propertyName, string? enclosingTypeName = null)
+    /// <param name="reservedNames">Additional member names that generated properties must not use.</param>
+    public static string ToPropertyName(string propertyName, string? enclosingTypeName = null, IReadOnlySet<string>? reservedNames = null)
     {
         if (string.IsNullOrWhiteSpace(propertyName))
         {
@@ -122,7 +133,9 @@ internal static partial class NameHelper
 
         result = EscapeKeyword(result);
 
-        if (enclosingTypeName != null && result == enclosingTypeName)
+        while (_recordSynthesizedMemberNames.Contains(result) ||
+               (enclosingTypeName != null && result == enclosingTypeName) ||
+               (reservedNames != null && reservedNames.Contains(result)))
         {
             result += "Value";
         }

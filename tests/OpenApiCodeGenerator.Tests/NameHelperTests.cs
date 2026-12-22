@@ -80,6 +80,19 @@ public class NameHelperTests
     }
 
     [Theory]
+    [InlineData("EqualityContract", "EqualityContractValue")]
+    [InlineData("Clone", "CloneValue")]
+    [InlineData("Equals", "EqualsValue")]
+    [InlineData("GetHashCode", "GetHashCodeValue")]
+    [InlineData("ToString", "ToStringValue")]
+    [InlineData("PrintMembers", "PrintMembersValue")]
+    public void ToPropertyName_DifferentiatesRecordSynthesizedMembers(string input, string expected)
+    {
+        string result = NameHelper.ToPropertyName(input, "M");
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
     [InlineData("active", "Active")]
     [InlineData("in-progress", "InProgress")]
     [InlineData("not_started", "NotStarted")]
