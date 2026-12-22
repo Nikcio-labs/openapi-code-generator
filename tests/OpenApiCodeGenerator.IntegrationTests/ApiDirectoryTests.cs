@@ -83,16 +83,12 @@ public class ApiDirectoryTests : IAsyncLifetime
         _initLock.Wait();
         try
         {
-#pragma warning disable CA1508
             if (_apis != null)
             {
                 return _apis;
             }
-#pragma warning restore CA1508
 
-#pragma warning disable VSTHRD002
             _apis = FetchApiListAsync().GetAwaiter().GetResult();
-#pragma warning restore VSTHRD002
             return _apis;
         }
         finally
@@ -111,9 +107,7 @@ public class ApiDirectoryTests : IAsyncLifetime
         await _initLock.WaitAsync().ConfigureAwait(true);
         try
         {
-#pragma warning disable CA1508
             _apis ??= await FetchApiListAsync().ConfigureAwait(true);
-#pragma warning restore CA1508
         }
         finally
         {

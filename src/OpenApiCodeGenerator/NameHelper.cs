@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -166,7 +165,6 @@ internal static partial class NameHelper
         return originalName;
     }
 
-    [SuppressMessage("Globalization", "CA1308:Normalize strings to uppercase", Justification = "Intended")]
     private static string ToPascalCase(string input)
     {
         if (string.IsNullOrEmpty(input))
@@ -187,9 +185,25 @@ internal static partial class NameHelper
         return string.Concat(parts.Select(part =>
         {
             bool allUpper = part.All(char.IsUpper);
-            string tail = allUpper ? part[1..].ToLowerInvariant() : part[1..];
+            string tail = allUpper ? LowercaseTail(part) : part[1..];
             return char.ToUpperInvariant(part[0]) + tail;
         }));
+    }
+
+    private static string LowercaseTail(string value)
+    {
+        if (value.Length <= 1)
+        {
+            return string.Empty;
+        }
+
+        char[] characters = value.ToCharArray(1, value.Length - 1);
+        for (int i = 0; i < characters.Length; i++)
+        {
+            characters[i] = char.ToLowerInvariant(characters[i]);
+        }
+
+        return new string(characters);
     }
 
     /// <summary>

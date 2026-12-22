@@ -1,5 +1,3 @@
-#pragma warning disable CA1303
-
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Configs;
 using Microsoft.OpenApi;
@@ -53,12 +51,10 @@ public class ComparisonBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-#pragma warning disable VSTHRD002
         _petstoreText = LoadSpecFromUrlAsync(_petstoreUrl).GetAwaiter().GetResult();
         _stripeApiText = LoadSpecFromUrlAsync(_stripeApiUrl).GetAwaiter().GetResult();
         _githubApiText = LoadSpecFromUrlAsync(_githubApiUrl).GetAwaiter().GetResult();
         _githubApiNextText = LoadSpecFromUrlAsync(_gitHubApiNextUrl).GetAwaiter().GetResult();
-#pragma warning restore VSTHRD002
 
         _current = new CSharpSchemaGenerator();
 

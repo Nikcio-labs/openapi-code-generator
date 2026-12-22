@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Microsoft.OpenApi;
 
 namespace OpenApiCodeGenerator;
@@ -116,44 +115,77 @@ internal class TypeResolver
         return type;
     }
 
-    [SuppressMessage("Globalization", "CA1308:Normalize strings to uppercase", Justification = "Intended")]
     private static string ResolveStringType(IOpenApiSchema schema)
     {
-        return schema.Format?.ToLowerInvariant() switch
+        string? format = schema.Format;
+        if (string.Equals(format, "date-time", StringComparison.OrdinalIgnoreCase))
         {
-            "date-time" => "DateTimeOffset",
-            "date" => "DateOnly",
-            "time" => "TimeOnly",
-            "duration" => "TimeSpan",
-            "uuid" => "Guid",
-            "uri" => "Uri",
-            "byte" => "byte[]",
-            "binary" => "Stream",
-            _ => "string"
-        };
+            return "DateTimeOffset";
+        }
+
+        if (string.Equals(format, "date", StringComparison.OrdinalIgnoreCase))
+        {
+            return "DateOnly";
+        }
+
+        if (string.Equals(format, "time", StringComparison.OrdinalIgnoreCase))
+        {
+            return "TimeOnly";
+        }
+
+        if (string.Equals(format, "duration", StringComparison.OrdinalIgnoreCase))
+        {
+            return "TimeSpan";
+        }
+
+        if (string.Equals(format, "uuid", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Guid";
+        }
+
+        if (string.Equals(format, "uri", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Uri";
+        }
+
+        if (string.Equals(format, "byte", StringComparison.OrdinalIgnoreCase))
+        {
+            return "byte[]";
+        }
+
+        if (string.Equals(format, "binary", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Stream";
+        }
+
+        return "string";
     }
 
-    [SuppressMessage("Globalization", "CA1308:Normalize strings to uppercase", Justification = "Intended")]
     private static string ResolveIntegerType(IOpenApiSchema schema)
     {
-        return schema.Format?.ToLowerInvariant() switch
+        string? format = schema.Format;
+        if (string.Equals(format, "int64", StringComparison.OrdinalIgnoreCase))
         {
-            "int32" => "int",
-            "int64" => "long",
-            _ => "int"
-        };
+            return "long";
+        }
+
+        return "int";
     }
 
-    [SuppressMessage("Globalization", "CA1308:Normalize strings to uppercase", Justification = "Intended")]
     private static string ResolveNumberType(IOpenApiSchema schema)
     {
-        return schema.Format?.ToLowerInvariant() switch
+        string? format = schema.Format;
+        if (string.Equals(format, "float", StringComparison.OrdinalIgnoreCase))
         {
-            "float" => "float",
-            "double" => "double",
-            "decimal" => "decimal",
-            _ => "double"
-        };
+            return "float";
+        }
+
+        if (string.Equals(format, "decimal", StringComparison.OrdinalIgnoreCase))
+        {
+            return "decimal";
+        }
+
+        return "double";
     }
 
     private string ResolveArrayType(IOpenApiSchema schema)

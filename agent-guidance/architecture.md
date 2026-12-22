@@ -42,5 +42,5 @@ CSharpSchemaGenerator (facade)
 
 - **Two-layer design**: core library is separate from CLI, enabling programmatic usage without the CLI overhead.
 - **Analysis/render separation**: planning produces an immutable `GenerationPlan`; rendering has no back-references or phase-order mutation.
-- **Strict build hygiene**: `Directory.Build.props` enables all analyzers, code-style enforcement in build, and warnings as errors, backed by `.editorconfig`.
-- **No code comments**: only XML documentation comments on classes, methods, and public API properties are used in handwritten C# source.
+- **Strict build hygiene**: `Directory.Build.props` enables recommended analyzers, code-style enforcement in build, and warnings as errors, backed by `.editorconfig`.
+- **No code comments or warning pragmas**: only XML documentation comments on classes, methods, and public API properties are used in handwritten C# source; analyzer relaxations are scoped in `.editorconfig`.

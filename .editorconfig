@@ -258,3 +258,25 @@ dotnet_diagnostic.CA1054.severity = none
 
 # CA1848: Use the LoggerMessage delegates [TODO: Make a migration to use LoggerMessage]
 dotnet_diagnostic.CA1848.severity = none
+
+[src/OpenApiCodeGenerator.Cli/*.cs]
+dotnet_diagnostic.CA1303.severity = none
+
+[src/OpenApiCodeGenerator.Wasm/*.cs]
+dotnet_diagnostic.CA1031.severity = none
+dotnet_diagnostic.CA1819.severity = none
+
+[examples/OpenApiCodeGenerator.Examples/*.cs]
+dotnet_diagnostic.CA1031.severity = none
+dotnet_diagnostic.CA1303.severity = none
+dotnet_diagnostic.CA2000.severity = none
+
+[benchmarks/OpenApiCodeGenerator.Benchmarks/*.cs]
+dotnet_diagnostic.CA1303.severity = none
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1822.severity = none
+dotnet_diagnostic.VSTHRD002.severity = none
+
+[tests/OpenApiCodeGenerator.IntegrationTests/*.cs]
+dotnet_diagnostic.CA1508.severity = none
+dotnet_diagnostic.VSTHRD002.severity = none

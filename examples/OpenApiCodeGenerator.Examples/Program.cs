@@ -1,8 +1,4 @@
-#pragma warning disable CA1031
-#pragma warning disable CA1303
-
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using OpenApiCodeGenerator;
 
 string outputDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "output"));
@@ -126,7 +122,6 @@ static string NameToNamespace(string name)
     }));
 }
 
-[SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "Stream ownership is transferred to the caller.")]
 static async Task<Stream> OpenSpecificationStreamAsync(HttpClient httpClient, string source)
 {
     if (File.Exists(source))

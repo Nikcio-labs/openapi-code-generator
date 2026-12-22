@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using OpenApiCodeGenerator;
 
@@ -7,7 +6,6 @@ namespace OpenApiCodeGenerator.Cli;
 /// <summary>
 /// Runs the command-line application.
 /// </summary>
-[SuppressMessage("Globalization", "CA1303:Do not pass literals as localized parameters", Justification = "CLI messages are intentionally not localized.")]
 internal static class CliApplication
 {
     public static async Task<int> RunAsync(string[] args)
