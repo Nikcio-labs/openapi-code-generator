@@ -23,7 +23,7 @@ internal sealed class DocCommentEmitter
             return;
         }
 
-        string[] lines = description.Split(["\r\n", "\r", "\n"], StringSplitOptions.None);
+        string[] lines = description.Split(["\r\n", "\r", "\n", "\u0085", "\u2028", "\u2029"], StringSplitOptions.None);
         _writer.AppendLine("/// <summary>");
         foreach (string line in lines)
         {
