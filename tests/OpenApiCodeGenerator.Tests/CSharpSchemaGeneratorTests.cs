@@ -942,6 +942,34 @@ public class CSharpSchemaGeneratorTests
     }
 
     [Fact]
+    public async Task Generate_FromSchemas_NullableAndNonNullableBinaryTypeAliases_CompileWithWarningsAsErrors()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["NullableFileContent"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String | JsonSchemaType.Null,
+                Format = "binary"
+            },
+            ["FileContent"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "binary"
+            }
+        };
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromSchemas(schemas);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
     public async Task Generate_FromSchemas_WithIncludedSchemas_EmitsRequestedSchemasAndDependencies()
     {
         var schemas = new Dictionary<string, IOpenApiSchema>
