@@ -44,15 +44,19 @@ internal sealed class RecordEmitter
         Dictionary<string, IOpenApiSchema> properties = SchemaInspector.CollectProperties(schema);
         HashSet<string> requiredProperties = SchemaInspector.CollectRequired(schema);
         string? baseType = null;
-        HashSet<string>? basePropertyNames = null;
+        string? baseSchemaName = null;
+        Dictionary<string, IOpenApiSchema>? baseProperties = null;
+        HashSet<string>? baseRequiredProperties = null;
 
         if (schema.AllOf is { Count: > 0 })
         {
             OpenApiSchemaReference? refSchema = schema.AllOf.OfType<OpenApiSchemaReference>().FirstOrDefault();
             if (refSchema?.Reference?.Id != null)
             {
-                baseType = NameHelper.ToTypeName(refSchema.Reference.Id, _options.ModelPrefix);
-                basePropertyNames = SchemaInspector.CollectBasePropertyNames(refSchema, _allSchemas);
+                baseSchemaName = refSchema.Reference.Id;
+                baseType = NameHelper.ToTypeName(baseSchemaName, _options.ModelPrefix);
+                baseProperties = SchemaInspector.CollectBaseProperties(refSchema, _allSchemas);
+                baseRequiredProperties = SchemaInspector.CollectBaseRequired(refSchema, _allSchemas);
             }
         }
 
@@ -65,19 +69,74 @@ internal sealed class RecordEmitter
 
         _writer.AppendBlock(declaration, () =>
         {
-            List<KeyValuePair<string, IOpenApiSchema>> filteredProperties = [.. properties.Where(property => basePropertyNames == null || !basePropertyNames.Contains(property.Key))];
-            Dictionary<string, string> propertyNameMap = NameCollisionResolver.ResolvePropertyNames(
-                filteredProperties.Select(property => property.Key),
-                typeName);
+            HashSet<string> basePropertyNames = baseProperties != null
+                ? [.. baseProperties.Keys]
+                : [];
+            List<(string PropertyName, IOpenApiSchema PropertySchema, bool IsRequired, bool IsNew, string EnumSchemaName)> propertyEntries = [];
 
-            foreach ((string propertyName, IOpenApiSchema propertySchema) in filteredProperties)
+            foreach ((string propertyName, IOpenApiSchema propertySchema) in properties)
             {
+                if (baseProperties != null && basePropertyNames.Contains(propertyName))
+                {
+                    if (baseRequiredProperties!.Contains(propertyName))
+                    {
+                        continue;
+                    }
+
+                    bool isRequired = requiredProperties.Contains(propertyName);
+                    if (!isRequired
+                        && baseProperties.TryGetValue(propertyName, out IOpenApiSchema? basePropertySchema)
+                        && string.Equals(
+                            _typeResolver.ResolveWithNullability(propertySchema, isRequired: false),
+                            _typeResolver.ResolveWithNullability(basePropertySchema, isRequired: false),
+                            StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    propertyEntries.Add((propertyName, propertySchema, isRequired, true, schemaName));
+                    continue;
+                }
+
+                propertyEntries.Add((propertyName, propertySchema, requiredProperties.Contains(propertyName), false, schemaName));
+            }
+
+            if (baseProperties != null && baseRequiredProperties != null)
+            {
+                foreach ((string propertyName, IOpenApiSchema basePropertySchema) in baseProperties)
+                {
+                    if (properties.ContainsKey(propertyName)
+                        || baseRequiredProperties.Contains(propertyName)
+                        || !requiredProperties.Contains(propertyName))
+                    {
+                        continue;
+                    }
+
+                    propertyEntries.Add((propertyName, basePropertySchema, true, true, baseSchemaName ?? schemaName));
+                }
+            }
+
+            Dictionary<string, string> propertyNameMap = NameCollisionResolver.ResolvePropertyNames(
+                propertyEntries
+                    .Where(entry => !basePropertyNames.Contains(entry.PropertyName))
+                    .Select(entry => entry.PropertyName),
+                typeName);
+            Dictionary<string, string> basePropertyNameMap = baseProperties != null && baseType != null
+                ? NameCollisionResolver.ResolvePropertyNames(baseProperties.Keys, baseType)
+                : [];
+
+            foreach ((string propertyName, IOpenApiSchema propertySchema, bool isRequired, bool isNew, string enumSchemaName) in propertyEntries)
+            {
+                string csharpPropertyName = isNew
+                    ? basePropertyNameMap[propertyName]
+                    : propertyNameMap[propertyName];
                 EmitProperty(
                     propertyName,
                     propertySchema,
-                    requiredProperties.Contains(propertyName),
-                    schemaName,
-                    propertyNameMap[propertyName]);
+                    isRequired,
+                    isNew,
+                    enumSchemaName,
+                    csharpPropertyName);
             }
 
             if (SchemaInspector.ResolveAdditionalProperties(schema) is { } additionalProperties &&
@@ -97,6 +156,7 @@ internal sealed class RecordEmitter
         string propertyName,
         IOpenApiSchema propertySchema,
         bool isRequired,
+        bool isNew,
         string schemaName,
         string csharpPropertyName)
     {
@@ -136,13 +196,15 @@ internal sealed class RecordEmitter
         string? defaultLiteral = _defaultValues.Format(propertySchema, typeName);
         string defaultSuffix = defaultLiteral != null ? $" = {defaultLiteral};" : "";
 
+        string newModifier = isNew ? "new " : "";
+
         if (isRequired)
         {
-            _writer.AppendLine($"public required {typeName} {csharpPropertyName} {{ get; init; }}{defaultSuffix}");
+            _writer.AppendLine($"public {newModifier}required {typeName} {csharpPropertyName} {{ get; init; }}{defaultSuffix}");
         }
         else
         {
-            _writer.AppendLine($"public {typeName} {csharpPropertyName} {{ get; init; }}{defaultSuffix}");
+            _writer.AppendLine($"public {newModifier}{typeName} {csharpPropertyName} {{ get; init; }}{defaultSuffix}");
         }
 
         _writer.AppendLine();

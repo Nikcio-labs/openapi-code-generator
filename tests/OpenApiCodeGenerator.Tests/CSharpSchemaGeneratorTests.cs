@@ -2500,6 +2500,208 @@ public class CSharpSchemaGeneratorTests
 
     #endregion
 
+    #region allOf Required Propagation
+
+    [Fact]
+    public async Task Generate_FromText_AllOfRequiredRefinement_RedeclaresInheritedProperty()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Base": { "type": "object", "properties": { "name": { "type": "string" } } },
+                                    "Derived": {
+                                        "allOf": [
+                                            { "$ref": "#/components/schemas/Base" },
+                                            { "required": ["name"] }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        int derivedStart = generatedCode.IndexOf("public partial record Derived : Base", StringComparison.Ordinal);
+        Assert.True(derivedStart >= 0, "Expected Derived record to inherit from Base.");
+        string baseSection = generatedCode[..derivedStart];
+        string derivedSection = generatedCode[derivedStart..];
+        string derivedBody = derivedSection[..(derivedSection.IndexOf('}', StringComparison.Ordinal) + 1)];
+
+        Assert.Contains("public string? Name { get; init; }", baseSection, StringComparison.Ordinal);
+        Assert.DoesNotContain("new required", baseSection, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"name\")]", derivedBody, StringComparison.Ordinal);
+        Assert.Contains("public new required string Name { get; init; }", derivedBody, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System.Text.Json;
+            using GeneratedModels;
+
+            Derived? derived = JsonSerializer.Deserialize<Derived>("{\"name\":\"x\"}");
+            Console.WriteLine($"{derived?.Name}|{JsonSerializer.Serialize(derived)}");
+            Base? optionalBase = JsonSerializer.Deserialize<Base>("{}");
+            Console.WriteLine(optionalBase?.Name ?? "<null>");
+            """);
+
+        Assert.Equal("x|{\"name\":\"x\"}", lines[^2]);
+        Assert.Equal("<null>", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_AllOfRequiredRefinement_BaseAlreadyRequired_DoesNotRedeclare()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Base": {
+                                        "type": "object",
+                                        "required": ["name"],
+                                        "properties": { "name": { "type": "string" } }
+                                    },
+                                    "Derived": {
+                                        "allOf": [
+                                            { "$ref": "#/components/schemas/Base" },
+                                            { "required": ["name"] }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        int derivedStart = generatedCode.IndexOf("public partial record Derived : Base", StringComparison.Ordinal);
+        Assert.True(derivedStart >= 0, "Expected Derived record to inherit from Base.");
+        string baseSection = generatedCode[..derivedStart];
+        string derivedSection = generatedCode[derivedStart..];
+        string derivedBody = derivedSection[..(derivedSection.IndexOf('}', StringComparison.Ordinal) + 1)];
+
+        Assert.Contains("public required string Name { get; init; }", baseSection, StringComparison.Ordinal);
+        Assert.DoesNotContain("new required", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("Name", derivedBody, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_AllOfRequiredRefinement_UsesInlineOverrideSchema()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Base": { "type": "object", "properties": { "name": { "type": "string" } } },
+                                    "Derived": {
+                                        "allOf": [
+                                            { "$ref": "#/components/schemas/Base" },
+                                            {
+                                                "required": ["name"],
+                                                "properties": { "name": { "type": "integer", "format": "int32" } }
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        int derivedStart = generatedCode.IndexOf("public partial record Derived : Base", StringComparison.Ordinal);
+        Assert.True(derivedStart >= 0, "Expected Derived record to inherit from Base.");
+        string baseSection = generatedCode[..derivedStart];
+        string derivedSection = generatedCode[derivedStart..];
+        string derivedBody = derivedSection[..(derivedSection.IndexOf('}', StringComparison.Ordinal) + 1)];
+
+        Assert.Contains("public string? Name { get; init; }", baseSection, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"name\")]", derivedBody, StringComparison.Ordinal);
+        Assert.Contains("public new required int Name { get; init; }", derivedBody, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System.Text.Json;
+            using GeneratedModels;
+
+            Derived? derived = JsonSerializer.Deserialize<Derived>("{\"name\":42}");
+            Console.WriteLine($"{derived?.Name}|{JsonSerializer.Serialize(derived)}");
+            """);
+
+        Assert.Equal("42|{\"name\":42}", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_AllOfInlineOverride_ChangesInheritedPropertyType()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Base": { "type": "object", "properties": { "name": { "type": "string" } } },
+                                    "Derived": {
+                                        "allOf": [
+                                            { "$ref": "#/components/schemas/Base" },
+                                            {
+                                                "properties": { "name": { "type": "integer", "format": "int32" } }
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        int derivedStart = generatedCode.IndexOf("public partial record Derived : Base", StringComparison.Ordinal);
+        Assert.True(derivedStart >= 0, "Expected Derived record to inherit from Base.");
+        string derivedSection = generatedCode[derivedStart..];
+        string derivedBody = derivedSection[..(derivedSection.IndexOf('}', StringComparison.Ordinal) + 1)];
+
+        Assert.Contains("public new int? Name { get; init; }", derivedBody, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    #endregion
+
     #region HandleDiagnostics
 
     [Fact]
