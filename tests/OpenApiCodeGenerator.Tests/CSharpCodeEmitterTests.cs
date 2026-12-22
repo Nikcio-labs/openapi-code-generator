@@ -732,7 +732,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas, options);
 
-        Assert.Contains("#pragma warning disable CS8019", result, StringComparison.Ordinal);
+        Assert.Contains("#pragma warning disable CA1041, CS0612, CS0618, CS8019, CS9042", result, StringComparison.Ordinal);
     }
 
     [Fact]
