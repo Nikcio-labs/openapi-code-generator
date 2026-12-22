@@ -2335,6 +2335,144 @@ public class CSharpCodeEmitterTests
     }
 
     [Fact]
+    public void Emit_DefaultNonEmptyStringArray_EmitsElements()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Config"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["tags"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchema { Type = JsonSchemaType.String },
+                        Default = new JsonArray(JsonValue.Create("alpha"), JsonValue.Create("beta"))
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public IReadOnlyList<string> Tags { get; init; } = [\"alpha\", \"beta\"];", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultTypedArray_EmitsElementsWithItemFormatting()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["LogLevel"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Enum =
+                [
+                    (JsonNode)"debug",
+                    (JsonNode)"info",
+                    (JsonNode)"warn",
+                    (JsonNode)"error"
+                ]
+            },
+            ["Config"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["scores"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchema { Type = JsonSchemaType.Number, Format = "decimal" },
+                        Default = new JsonArray(JsonValue.Create(1.5), JsonValue.Create(2.25))
+                    },
+                    ["levels"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchemaReference("LogLevel"),
+                        Default = new JsonArray(JsonValue.Create("info"), JsonValue.Create("warn"))
+                    },
+                    ["ids"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64" },
+                        Default = new JsonArray(JsonValue.Create(1024L))
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public IReadOnlyList<decimal> Scores { get; init; } = [1.5m, 2.25m];", result, StringComparison.Ordinal);
+        Assert.Contains("public IReadOnlyList<LogLevel> Levels { get; init; } = [TestModels.LogLevel.Info, TestModels.LogLevel.Warn];", result, StringComparison.Ordinal);
+        Assert.Contains("public IReadOnlyList<long> Ids { get; init; } = [1024L];", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultNestedArray_EmitsNestedElements()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Config"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["grid"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchema
+                        {
+                            Type = JsonSchemaType.Array,
+                            Items = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" }
+                        },
+                        Default = new JsonArray(
+                            new JsonArray(JsonValue.Create(1), JsonValue.Create(2)),
+                            new JsonArray(JsonValue.Create(3)))
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public IReadOnlyList<IReadOnlyList<int>> Grid { get; init; } = [[1, 2], [3]];", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultArrayWithUnsupportedElement_DoesNotEmitDefault()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Config"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["values"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchema { Type = JsonSchemaType.String },
+                        Default = new JsonArray(JsonValue.Create("ok"), new JsonObject { ["key"] = "value" })
+                    },
+                    ["durations"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "duration" },
+                        Default = new JsonArray(JsonValue.Create("PT1M"))
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.DoesNotContain("Values { get; init; } =", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("Durations { get; init; } =", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Emit_NoDefault_DoesNotEmitDefault()
     {
         var schemas = new Dictionary<string, IOpenApiSchema>
