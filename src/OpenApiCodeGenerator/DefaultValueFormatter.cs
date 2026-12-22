@@ -128,10 +128,10 @@ internal sealed class DefaultValueFormatter
             string? format = schema?.Format;
             if (string.IsNullOrEmpty(format))
             {
-                return $"\"{CSharpEscaping.EscapeStringLiteral(stringValue)}\"";
+                return QuoteString(stringValue);
             }
 
-            if (format == "date-time" && DateTimeOffset.TryParse(
+            if (MatchesFormat(format, "date-time") && DateTimeOffset.TryParse(
                     stringValue,
                     CultureInfo.InvariantCulture,
                     DateTimeStyles.RoundtripKind,
@@ -140,7 +140,7 @@ internal sealed class DefaultValueFormatter
                 return $"DateTimeOffset.Parse(\"{dateTimeOffset.ToString("O", CultureInfo.InvariantCulture)}\", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)";
             }
 
-            if (format == "date" && DateOnly.TryParse(
+            if (MatchesFormat(format, "date") && DateOnly.TryParse(
                     stringValue,
                     CultureInfo.InvariantCulture,
                     DateTimeStyles.None,
@@ -149,7 +149,7 @@ internal sealed class DefaultValueFormatter
                 return $"DateOnly.ParseExact(\"{dateOnly:yyyy-MM-dd}\", \"yyyy-MM-dd\", CultureInfo.InvariantCulture)";
             }
 
-            if (format == "time" && TimeOnly.TryParse(
+            if (MatchesFormat(format, "time") && TimeOnly.TryParse(
                     stringValue,
                     CultureInfo.InvariantCulture,
                     DateTimeStyles.None,
@@ -158,14 +158,39 @@ internal sealed class DefaultValueFormatter
                 return $"TimeOnly.Parse(\"{timeOnly.ToString("O", CultureInfo.InvariantCulture)}\", CultureInfo.InvariantCulture)";
             }
 
-            if (format == "uuid" && Guid.TryParse(stringValue, out Guid guid))
+            if (MatchesFormat(format, "uuid") && Guid.TryParse(stringValue, out Guid guid))
             {
                 return $"Guid.Parse(\"{guid}\")";
             }
 
-            if (format == "uri" && Uri.TryCreate(stringValue, UriKind.Absolute, out Uri? uri))
+            if (MatchesFormat(format, "duration") && TryParseDuration(stringValue))
+            {
+                return $"global::System.Xml.XmlConvert.ToTimeSpan(\"{CSharpEscaping.EscapeStringLiteral(stringValue)}\")";
+            }
+
+            if (MatchesFormat(format, "byte") && IsValidBase64(stringValue))
+            {
+                return $"Convert.FromBase64String(\"{CSharpEscaping.EscapeStringLiteral(stringValue)}\")";
+            }
+
+            if (MatchesFormat(format, "uri") && Uri.TryCreate(stringValue, UriKind.Absolute, out Uri? uri))
             {
                 return $"new Uri(\"{CSharpEscaping.EscapeStringLiteral(uri.ToString())}\")";
+            }
+
+            if (string.Equals(baseTypeName, "string", StringComparison.Ordinal))
+            {
+                return QuoteString(stringValue);
+            }
+
+            if (string.Equals(baseTypeName, "byte[]", StringComparison.Ordinal))
+            {
+                return "[]";
+            }
+
+            if (IsValueType(baseTypeName))
+            {
+                return null;
             }
 
             return allowNullFallback ? "null!" : null;
@@ -261,5 +286,49 @@ internal sealed class DefaultValueFormatter
     private static bool IsFloatingPointType(string baseTypeName)
     {
         return baseTypeName is "float" or "double" or "decimal";
+    }
+
+    private static string QuoteString(string value)
+    {
+        return $"\"{CSharpEscaping.EscapeStringLiteral(value)}\"";
+    }
+
+    private static bool MatchesFormat(string? format, string expected)
+    {
+        return string.Equals(format, expected, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool TryParseDuration(string value)
+    {
+        try
+        {
+            _ = global::System.Xml.XmlConvert.ToTimeSpan(value);
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsValidBase64(string value)
+    {
+        try
+        {
+            _ = Convert.FromBase64String(value);
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsValueType(string baseTypeName)
+    {
+        return baseTypeName is "bool" or "byte" or "sbyte" or "short" or "ushort"
+            or "int" or "uint" or "long" or "ulong" or "float" or "double"
+            or "decimal" or "char" or "DateTimeOffset" or "DateOnly" or "TimeOnly"
+            or "TimeSpan" or "Guid";
     }
 }

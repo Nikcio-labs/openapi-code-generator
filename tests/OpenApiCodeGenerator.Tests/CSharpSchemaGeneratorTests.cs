@@ -1442,6 +1442,75 @@ public class CSharpSchemaGeneratorTests
     }
 
     [Fact]
+    public async Task Generate_FormattedStringDefaults_Compiles()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "Formatted Defaults Test", "version": "1.0.0" },
+                            "paths": {},
+                            "components": {
+                                "schemas": {
+                                    "Job": {
+                                        "type": "object",
+                                        "required": ["timeout"],
+                                        "properties": {
+                                            "timeout": {
+                                                "type": "string",
+                                                "format": "duration",
+                                                "default": "PT30S"
+                                            },
+                                            "retention": {
+                                                "type": "string",
+                                                "format": "duration",
+                                                "default": "P1D"
+                                            },
+                                            "malformed": {
+                                                "type": "string",
+                                                "format": "duration",
+                                                "default": "not-a-duration"
+                                            },
+                                            "createdAt": {
+                                                "type": "string",
+                                                "format": "DATE-TIME",
+                                                "default": "2025-01-15T10:30:00Z"
+                                            },
+                                            "payload": {
+                                                "type": "string",
+                                                "format": "byte",
+                                                "default": "aGVsbG8="
+                                            },
+                                            "email": {
+                                                "type": "string",
+                                                "format": "email",
+                                                "default": "a@b.com"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "Test"
+        });
+
+        string result = generator.GenerateFromText(spec);
+
+        Assert.Contains("global::System.Xml.XmlConvert.ToTimeSpan(\"PT30S\")", result, StringComparison.Ordinal);
+        Assert.Contains("global::System.Xml.XmlConvert.ToTimeSpan(\"P1D\")", result, StringComparison.Ordinal);
+        Assert.Contains("Convert.FromBase64String(\"aGVsbG8=\")", result, StringComparison.Ordinal);
+        Assert.Contains("= \"a@b.com\";", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(result, implicitUsings: true);
+        await AssertGeneratedCodeCompilesAsync(result, implicitUsings: false);
+    }
+
+    [Fact]
     public async Task Generate_ComprehensiveApi_CompilesWithImplicitUsingsWhenWarningsAreErrors()
     {
         var generator = new CSharpSchemaGenerator(new GeneratorOptions
