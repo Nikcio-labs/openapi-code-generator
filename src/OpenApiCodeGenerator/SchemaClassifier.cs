@@ -244,6 +244,6 @@ internal static class SchemaClassifier
     {
         return decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal number) &&
                decimal.Truncate(number) == number &&
-               number is >= int.MinValue and <= int.MaxValue;
+               number is >= long.MinValue and <= long.MaxValue;
     }
 }
