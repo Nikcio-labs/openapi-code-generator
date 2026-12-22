@@ -224,4 +224,25 @@ public class GenerationPlannerTests
 
         Assert.Equal("OpenApiGeneratedBinaryStreamJsonConverter2", plan.InlineEnums.Declarations[0].TypeName);
     }
+
+    [Fact]
+    public void Build_WithAdditionalPropertiesAlongsideProperties_SetsJsonExtensionDataFlag()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Flexible"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["name"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                },
+                AdditionalProperties = new OpenApiSchema { Type = JsonSchemaType.Integer }
+            }
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions(), schemas);
+
+        Assert.True(plan.EmitJsonExtensionData);
+    }
 }

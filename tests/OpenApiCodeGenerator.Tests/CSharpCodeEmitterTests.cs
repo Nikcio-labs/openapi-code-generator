@@ -1226,7 +1226,8 @@ public class CSharpCodeEmitterTests
         Assert.Contains("public partial record Flexible", result, StringComparison.Ordinal);
         Assert.Contains("public required string Name { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("[JsonExtensionData]", result, StringComparison.Ordinal);
-        Assert.Contains("AdditionalProperties", result, StringComparison.Ordinal);
+        Assert.Contains("public Dictionary<string, JsonElement>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("IReadOnlyDictionary<string", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1257,7 +1258,7 @@ public class CSharpCodeEmitterTests
         Assert.Contains("public partial record Composed", result, StringComparison.Ordinal);
         Assert.Contains("public required string Known { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("[JsonExtensionData]", result, StringComparison.Ordinal);
-        Assert.Contains("public IReadOnlyDictionary<string, int>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public Dictionary<string, JsonElement>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1288,7 +1289,7 @@ public class CSharpCodeEmitterTests
         Assert.Contains("public partial record Composed", result, StringComparison.Ordinal);
         Assert.Contains("public required string Known { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("[JsonExtensionData]", result, StringComparison.Ordinal);
-        Assert.Contains("public IReadOnlyDictionary<string, int>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public Dictionary<string, JsonElement>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1319,7 +1320,7 @@ public class CSharpCodeEmitterTests
 
         Assert.Contains("public partial record Composed : Base", result, StringComparison.Ordinal);
         Assert.Contains("[JsonExtensionData]", result, StringComparison.Ordinal);
-        Assert.Contains("public IReadOnlyDictionary<string, int>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public Dictionary<string, JsonElement>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
     }
 
     #endregion
@@ -1858,6 +1859,7 @@ public class CSharpCodeEmitterTests
         Assert.Contains("public required WebhookConfig Config { get; init; }", result, StringComparison.Ordinal);
 
         Assert.Contains("[JsonExtensionData]", result, StringComparison.Ordinal);
+        Assert.Contains("public Dictionary<string, JsonElement>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
     }
 
     [Fact]

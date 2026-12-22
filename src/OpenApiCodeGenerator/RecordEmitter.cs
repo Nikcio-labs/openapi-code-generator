@@ -80,17 +80,30 @@ internal sealed class RecordEmitter
                     propertyNameMap[propertyName]);
             }
 
-            if (SchemaInspector.ResolveAdditionalProperties(schema) is { } additionalProperties &&
-                (properties.Count > 0 || baseType != null))
+            if (HasJsonExtensionData(schema))
             {
-                string valueType = _typeResolver.Resolve(additionalProperties);
-                string dictionaryType = _options.UseImmutableDictionaries ? "IReadOnlyDictionary" : "Dictionary";
                 _writer.AppendLine();
                 _writer.AppendLine("[JsonExtensionData]");
-                _writer.AppendLine($"public {dictionaryType}<string, {valueType}>? AdditionalProperties {{ get; init; }}");
+                _writer.AppendLine("public Dictionary<string, JsonElement>? AdditionalProperties { get; init; }");
             }
         });
         _writer.AppendLine();
+    }
+
+    internal static bool HasJsonExtensionData(IOpenApiSchema schema)
+    {
+        if (SchemaInspector.ResolveAdditionalProperties(schema) is null)
+        {
+            return false;
+        }
+
+        if (SchemaInspector.CollectProperties(schema).Count > 0)
+        {
+            return true;
+        }
+
+        OpenApiSchemaReference? refSchema = schema.AllOf?.OfType<OpenApiSchemaReference>().FirstOrDefault();
+        return refSchema?.Reference?.Id != null;
     }
 
     private void EmitProperty(
