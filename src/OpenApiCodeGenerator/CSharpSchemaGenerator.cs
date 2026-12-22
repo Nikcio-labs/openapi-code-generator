@@ -105,11 +105,6 @@ public sealed class CSharpSchemaGenerator
 
     private static void HandleDiagnostics(ReadResult result)
     {
-        if (result.Document?.Components?.Schemas is { Count: > 0 })
-        {
-            return;
-        }
-
         if (result.Diagnostic?.Errors is { Count: > 0 } errors)
         {
             string messages = string.Join(Environment.NewLine,

@@ -2268,6 +2268,32 @@ public class CSharpSchemaGeneratorTests
         Assert.Throws<InvalidOperationException>(() => generator.GenerateFromText(spec));
     }
 
+    [Fact]
+    public void GenerateFromText_InvalidSpecWithSchemas_Throws()
+    {
+        string spec = """
+            openapi: 3.0.3
+            info: {title: T, version: "1"}
+            components:
+              schemas:
+                A: &base
+                  type: object
+                  properties:
+                    x: {type: string}
+                B:
+                  <<: *base
+                  properties:
+                    y: {type: integer}
+            """;
+
+        var generator = new CSharpSchemaGenerator();
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => generator.GenerateFromText(spec));
+
+        Assert.Contains("OpenAPI specification has errors:", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("<< is not a valid property at #/components/schemas/B", exception.Message, StringComparison.Ordinal);
+    }
+
     #endregion
     #region Circular References
 
