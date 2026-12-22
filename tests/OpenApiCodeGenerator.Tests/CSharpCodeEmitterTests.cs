@@ -482,6 +482,88 @@ public class CSharpCodeEmitterTests
     }
 
     [Fact]
+    public void Emit_OneOfWithDiscriminator_EscapesQuotedMappingKeysAndPropertyName()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Shape"] = new OpenApiSchema
+            {
+                OneOf =
+                [
+                    new OpenApiSchemaReference("Circle"),
+                    new OpenApiSchemaReference("Rectangle")
+                ],
+                Discriminator = new OpenApiDiscriminator
+                {
+                    PropertyName = "kind\"Name",
+                    Mapping = new Dictionary<string, OpenApiSchemaReference>
+                    {
+                        ["circle\"kind"] = new OpenApiSchemaReference("Circle"),
+                        ["rectangle"] = new OpenApiSchemaReference("Rectangle")
+                    }
+                }
+            },
+            ["Circle"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object
+            },
+            ["Rectangle"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[JsonDerivedType(typeof(Circle), \"circle\\\"kind\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\\\"Name\")]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"circle\"kind\"", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"kind\"Name\"", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_OneOfWithDiscriminator_EscapesBackslashAndNewlineMappingKeysAndPropertyName()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Shape"] = new OpenApiSchema
+            {
+                OneOf =
+                [
+                    new OpenApiSchemaReference("Circle"),
+                    new OpenApiSchemaReference("Rectangle")
+                ],
+                Discriminator = new OpenApiDiscriminator
+                {
+                    PropertyName = "kind\\Name\nLine",
+                    Mapping = new Dictionary<string, OpenApiSchemaReference>
+                    {
+                        ["circle\\kind\nnew"] = new OpenApiSchemaReference("Circle"),
+                        ["rectangle"] = new OpenApiSchemaReference("Rectangle")
+                    }
+                }
+            },
+            ["Circle"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object
+            },
+            ["Rectangle"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[JsonDerivedType(typeof(Circle), \"circle\\\\kind\\nnew\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\\\\Name\\nLine\")]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("circle\\kind\nnew", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("kind\\Name\nLine", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Emit_OneOfWithoutDiscriminator_GeneratesAbstractRecord()
     {
         var schemas = new Dictionary<string, IOpenApiSchema>
@@ -516,6 +598,29 @@ public class CSharpCodeEmitterTests
 
         Assert.Contains("public abstract partial record Result", result, StringComparison.Ordinal);
         Assert.Contains("Union of: SuccessResult | ErrorResult", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_OneOfWithoutDiscriminator_EscapesVariantReferenceIds()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Result"] = new OpenApiSchema
+            {
+                OneOf =
+                [
+                    new OpenApiSchemaReference("Alpha\"One"),
+                    new OpenApiSchemaReference("Beta\\Two\nLine")
+                ]
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[JsonDerivedType(typeof(AlphaOne), \"Alpha\\\"One\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonDerivedType(typeof(BetaTwoLine), \"Beta\\\\Two\\nLine\")]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"Alpha\"One\"", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("Beta\\Two\nLine", result, StringComparison.Ordinal);
     }
 
     #endregion
