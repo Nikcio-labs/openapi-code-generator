@@ -91,6 +91,10 @@ internal sealed class RecordEmitter
                 ? [.. baseProperties.Keys]
                 : [];
             List<(string PropertyName, IOpenApiSchema PropertySchema, bool IsRequired, bool IsNew, string EnumSchemaName)> propertyEntries = [];
+            bool emitsExtensionData = HasJsonExtensionData(schema);
+            IReadOnlySet<string>? reservedNames = emitsExtensionData
+                ? new HashSet<string>(StringComparer.Ordinal) { "AdditionalProperties" }
+                : null;
 
             foreach ((string propertyName, IOpenApiSchema propertySchema) in properties)
             {
@@ -138,9 +142,10 @@ internal sealed class RecordEmitter
                 propertyEntries
                     .Where(entry => !basePropertyNames.Contains(entry.PropertyName))
                     .Select(entry => entry.PropertyName),
-                typeName);
+                typeName,
+                reservedNames);
             Dictionary<string, string> basePropertyNameMap = baseProperties != null && baseType != null
-                ? NameCollisionResolver.ResolvePropertyNames(baseProperties.Keys, baseType)
+                ? NameCollisionResolver.ResolvePropertyNames(baseProperties.Keys, baseType, reservedNames)
                 : [];
 
             foreach ((string propertyName, IOpenApiSchema propertySchema, bool isRequired, bool isNew, string enumSchemaName) in propertyEntries)
@@ -157,7 +162,7 @@ internal sealed class RecordEmitter
                     csharpPropertyName);
             }
 
-            if (HasJsonExtensionData(schema))
+            if (emitsExtensionData)
             {
                 _writer.AppendLine();
                 _writer.AppendLine($"[{FrameworkTypeNames.JsonExtensionData}]");
