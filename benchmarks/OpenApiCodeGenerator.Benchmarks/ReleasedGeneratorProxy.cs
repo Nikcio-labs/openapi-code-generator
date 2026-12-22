@@ -29,7 +29,6 @@ internal sealed class ReleasedGeneratorProxy
         _generator = Activator.CreateInstance(generatorType)
                 ?? throw new InvalidOperationException("Could not create CSharpSchemaGenerator instance.");
 
-        // Cache GenerateFromText(string) method so per-iteration cost is minimal.
         _generateFromText = generatorType.GetMethod("GenerateFromText", [typeof(string)])
             ?? throw new InvalidOperationException("GenerateFromText(string) method not found in released assembly.");
     }

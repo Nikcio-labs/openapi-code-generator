@@ -26,7 +26,7 @@ public class GeneratorOptionsTests
             Namespace = namespaceName
         };
 
-        Assert.Throws<ArgumentException>(() => options.Validate());
+        Assert.Throws<ArgumentException>(options.Validate);
     }
 
     [Theory]
@@ -40,7 +40,7 @@ public class GeneratorOptionsTests
             ModelPrefix = modelPrefix
         };
 
-        Assert.Throws<ArgumentException>(() => options.Validate());
+        Assert.Throws<ArgumentException>(options.Validate);
     }
 
     [Fact]
@@ -62,6 +62,6 @@ public class GeneratorOptionsTests
             IncludeSchemas = ["User", " "]
         };
 
-        Assert.Throws<ArgumentException>(() => options.Validate());
+        Assert.Throws<ArgumentException>(options.Validate);
     }
 }

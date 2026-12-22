@@ -5,75 +5,30 @@ namespace OpenApiCodeGenerator;
 /// </summary>
 public sealed class GeneratorOptions
 {
-    /// <summary>
-    /// The C# namespace for generated types. Defaults to "GeneratedModels".
-    /// </summary>
     public string Namespace { get; init; } = "GeneratedModels";
 
-    /// <summary>
-    /// Prefix applied to every generated model type name.
-    /// Must start with a letter or underscore and contain only letters, digits, or underscores.
-    /// </summary>
     public string? ModelPrefix { get; init; }
 
-    /// <summary>
-    /// When true, generate XML documentation comments from OpenAPI descriptions.
-    /// </summary>
     public bool GenerateDocComments { get; init; } = true;
 
-    /// <summary>
-    /// When true, add a file-level auto-generated comment header.
-    /// </summary>
     public bool GenerateFileHeader { get; init; } = true;
 
-    /// <summary>
-    /// When true, properties with default values are treated as non-nullable.
-    /// </summary>
     public bool DefaultNonNullable { get; init; } = true;
 
-    /// <summary>
-    /// When true, use <c>IReadOnlyList&lt;T&gt;</c> for array types.
-    /// When false, use <c>List&lt;T&gt;</c>.
-    /// </summary>
     public bool UseImmutableArrays { get; init; } = true;
 
-    /// <summary>
-    /// When true, use <c>IReadOnlyDictionary&lt;string, T&gt;</c> for additionalProperties.
-    /// When false, use <c>Dictionary&lt;string, T&gt;</c>.
-    /// </summary>
     public bool UseImmutableDictionaries { get; init; } = true;
 
-    /// <summary>
-    /// When true, properties with default values are initialized to those defaults.
-    /// </summary>
     public bool AddDefaultValuesToProperties { get; init; } = true;
 
-    /// <summary>
-    /// Restricts generation to the named component schemas and their referenced dependencies.
-    /// When null or empty, all discovered component schemas are generated.
-    /// </summary>
     public IReadOnlyCollection<string>? IncludeSchemas { get; init; }
 
-    /// <summary>
-    /// When true, omit <c>[JsonPropertyName]</c> for generated properties.
-    /// </summary>
-    public bool OmitJsonPropertyNameAttributes { get; init; } 
+    public bool OmitJsonPropertyNameAttributes { get; init; }
 
-    /// <summary>
-    /// When true, component schemas that would otherwise be emitted as primitive wrapper aliases
-    /// are inlined to their underlying primitive types at usage sites instead.
-    /// </summary>
     public bool InlinePrimitiveTypeAliases { get; init; }
 
-    /// <summary>
-    /// When true, emit validation attributes (<c>[Range]</c>, <c>[StringLength]</c>,
-    /// <c>[RegularExpression]</c>, <c>[MinLength]</c>, <c>[MaxLength]</c>) from OpenAPI constraints.
-    /// </summary>
     public bool EmitValidationAttributes { get; init; } = true;
 
-    /// <summary>
-    /// When true, emit <c>[Obsolete]</c> on schemas and properties marked as deprecated.
-    /// </summary>
     public bool EmitObsoleteAttribute { get; init; } = true;
 
     /// <summary>

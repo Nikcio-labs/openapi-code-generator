@@ -9,9 +9,9 @@ namespace OpenApiCodeGenerator.IntegrationTests;
 /// </summary>
 public class ApiDirectoryTests : IAsyncLifetime
 {
-    private static readonly string OutputDir = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "output");
+    private static readonly string _outputDir = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "output");
 
-    private static readonly HttpClient Http = new()
+    private static readonly HttpClient _http = new()
     {
         Timeout = TimeSpan.FromSeconds(30),
     };
@@ -21,12 +21,12 @@ public class ApiDirectoryTests : IAsyncLifetime
 
     static ApiDirectoryTests()
     {
-        Http.DefaultRequestHeaders.UserAgent.ParseAdd("OpenApiCodeGenerator-IntegrationTests/1.0");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("OpenApiCodeGenerator-IntegrationTests/1.0");
     }
 
     public async ValueTask InitializeAsync()
     {
-        Directory.CreateDirectory(OutputDir);
+        Directory.CreateDirectory(_outputDir);
         await EnsureApisLoadedAsync().ConfigureAwait(true);
     }
 
@@ -43,8 +43,8 @@ public class ApiDirectoryTests : IAsyncLifetime
     {
         ArgumentNullException.ThrowIfNull(apiId);
 
-        // Download spec
-        using HttpResponseMessage response = await Http.GetAsync(specUrl, TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        using HttpResponseMessage response = await _http.GetAsync(specUrl, TestContext.Current.CancellationToken).ConfigureAwait(true);
         response.EnsureSuccessStatusCode();
 
         using Stream stream = (await response.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
@@ -56,20 +56,20 @@ public class ApiDirectoryTests : IAsyncLifetime
             GenerateFileHeader = true,
         });
 
-        // Generate C# code — should not throw
+
         string code = generator.GenerateFromStream(stream);
 
         Assert.False(string.IsNullOrWhiteSpace(code), $"Generated code for {apiId} was empty.");
 
-        // Write output for inspection
+
         string safeFileName = SanitizeFileName(apiId);
-        string outputPath = Path.Combine(OutputDir, $"{safeFileName}.cs");
+        string outputPath = Path.Combine(_outputDir, $"{safeFileName}.cs");
         await File.WriteAllTextAsync(outputPath, code, TestContext.Current.CancellationToken).ConfigureAwait(true);
     }
 
     public static IEnumerable<object[]> GetAllApis()
     {
-        // MemberData is evaluated synchronously — load the API list synchronously
+
         List<ApiEntry> apis = LoadApisSync();
         foreach (ApiEntry api in apis)
         {
@@ -87,16 +87,16 @@ public class ApiDirectoryTests : IAsyncLifetime
         _initLock.Wait();
         try
         {
-#pragma warning disable CA1508 // Avoid dead conditional code
+#pragma warning disable CA1508
             if (_apis != null)
             {
                 return _apis;
             }
-#pragma warning restore CA1508 // Avoid dead conditional code
+#pragma warning restore CA1508
 
-#pragma warning disable VSTHRD002 // Avoid problematic synchronous waits
+#pragma warning disable VSTHRD002
             _apis = FetchApiListAsync().GetAwaiter().GetResult();
-#pragma warning restore VSTHRD002 // Avoid problematic synchronous waits
+#pragma warning restore VSTHRD002
             return _apis;
         }
         finally
@@ -115,9 +115,9 @@ public class ApiDirectoryTests : IAsyncLifetime
         await _initLock.WaitAsync().ConfigureAwait(true);
         try
         {
-#pragma warning disable CA1508 // Avoid dead conditional code
+#pragma warning disable CA1508
             _apis ??= await FetchApiListAsync().ConfigureAwait(true);
-#pragma warning restore CA1508 // Avoid dead conditional code
+#pragma warning restore CA1508
         }
         finally
         {
@@ -127,7 +127,7 @@ public class ApiDirectoryTests : IAsyncLifetime
 
     private static async Task<List<ApiEntry>> FetchApiListAsync()
     {
-        string json = await Http.GetStringAsync("https://api.apis.guru/v2/list.json").ConfigureAwait(true);
+        string json = await _http.GetStringAsync("https://api.apis.guru/v2/list.json").ConfigureAwait(true);
         using var doc = JsonDocument.Parse(json);
 
         var entries = new List<ApiEntry>();
@@ -145,7 +145,7 @@ public class ApiDirectoryTests : IAsyncLifetime
             {
                 JsonElement versionObj = versionProp.Value;
 
-                // Prefer the JSON URL as it's more compact
+
                 string? specUrl = null;
                 if (versionObj.TryGetProperty("swaggerUrl", out JsonElement jsonUrl))
                 {
@@ -169,7 +169,7 @@ public class ApiDirectoryTests : IAsyncLifetime
             }
         }
 
-        return entries.OrderBy(e => e.Id).ToList();
+        return [.. entries.OrderBy(e => e.Id)];
     }
 
     private static string SanitizeFileName(string name)

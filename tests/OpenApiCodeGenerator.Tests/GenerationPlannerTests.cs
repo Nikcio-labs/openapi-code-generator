@@ -1,0 +1,138 @@
+using System.Text.Json.Nodes;
+using Microsoft.OpenApi;
+
+namespace OpenApiCodeGenerator.Tests;
+
+public class GenerationPlannerTests
+{
+    [Fact]
+    public void Emit_CalledTwiceOnSameEmitter_ProducesIdenticalOutput()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["User"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["id"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                    ["profile"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Object,
+                        Properties = new Dictionary<string, IOpenApiSchema>
+                        {
+                            ["bio"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                        }
+                    }
+                }
+            }
+        };
+        var options = new GeneratorOptions { GenerateFileHeader = false, Namespace = "TestModels" };
+        GenerationPlan plan = GenerationPlanner.Build(options, schemas);
+        var emitter = new CSharpCodeEmitter(plan);
+
+        string first = emitter.Emit();
+        string second = emitter.Emit();
+
+        Assert.Equal(first, second);
+        Assert.Contains("public partial record UserProfile", first, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Build_DoesNotMutateInputSchemas()
+    {
+        var profileProperties = new Dictionary<string, IOpenApiSchema>
+        {
+            ["bio"] = new OpenApiSchema { Type = JsonSchemaType.String }
+        };
+        var profileSchema = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Properties = profileProperties
+        };
+        var userProperties = new Dictionary<string, IOpenApiSchema>
+        {
+            ["profile"] = profileSchema
+        };
+        var userSchema = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Properties = userProperties
+        };
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["User"] = userSchema
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions(), schemas);
+
+        Assert.Single(schemas);
+        Assert.Equal(["User"], schemas.Keys);
+        Assert.Same(userSchema, schemas["User"]);
+        Assert.Equal(["profile"], userProperties.Keys);
+        Assert.Collection(
+            userProperties,
+            property =>
+            {
+                Assert.Equal("profile", property.Key);
+                Assert.Same(profileSchema, property.Value);
+            });
+        Assert.Equal(["bio"], profileProperties.Keys);
+        Assert.Contains("UserProfile", plan.Schemas.Keys);
+        Assert.True(plan.Schemas.Count > schemas.Count);
+        Assert.NotSame(schemas, plan.Schemas);
+        IDictionary<string, IOpenApiSchema> writablePlanSchemas = Assert.IsAssignableFrom<IDictionary<string, IOpenApiSchema>>(plan.Schemas);
+        Assert.Throws<NotSupportedException>(() => writablePlanSchemas["Injected"] = new OpenApiSchema());
+    }
+
+    [Fact]
+    public void Build_WithInlineEnumAndValidationConstraints_PopulatesPlan()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["User"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["status"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Enum = [JsonValue.Create("active"), JsonValue.Create("disabled")]
+                    },
+                    ["name"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        MinLength = 1
+                    }
+                }
+            }
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions(), schemas);
+
+        Assert.True(plan.EmitValidationAttributes);
+        Assert.Single(plan.InlineEnums.Declarations);
+        Assert.Single(plan.InlineEnums.Map);
+        Assert.Equal("Status", plan.InlineEnums.Declarations[0].TypeName);
+    }
+
+    [Fact]
+    public void Build_WithBinaryTypeAlias_SetsBinaryConverterFlags()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["FileContent"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "binary"
+            }
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions(), schemas);
+
+        Assert.False(plan.EmitGenericTypeAliasConverters);
+        Assert.True(plan.EmitBinaryStreamTypeAliasConverters);
+        Assert.True(plan.EmitBinaryStreamJsonConverter);
+    }
+}

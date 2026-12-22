@@ -114,7 +114,7 @@ public class NameHelperTests
     {
         var existing = new HashSet<string> { "Value" };
         string result = NameHelper.ToDifferentiatedName("-value", "Value", existing);
-        // Leading dash before non-digit should expand to "Dash"
+
         Assert.Equal("DashValue", result);
     }
 
@@ -123,7 +123,7 @@ public class NameHelperTests
     {
         var existing = new HashSet<string> { "MyString" };
         string result = NameHelper.ToDifferentiatedName("my_string", "MyString", existing);
-        // No special prefix, ExpandAll: "my Underscore string" → "MyUnderscoreString"
+
         Assert.Equal("MyUnderscoreString", result);
     }
 
@@ -146,7 +146,7 @@ public class NameHelperTests
     [Fact]
     public void ToDifferentiatedName_FallsBackToNumericIfAllElseFails()
     {
-        // Both expanded and style-suffixed names are taken
+
         var existing = new HashSet<string>
         {
             "Name", "NameLowercase", "NameCamelCase", "NamePascalCase",
@@ -176,7 +176,7 @@ public class NameHelperTests
     [Fact]
     public void NaturalnessScore_CamelCase_ReturnsOne()
     {
-        // "myType" equals "MyType" case-insensitively → returns 1 (casing difference)
+
         Assert.Equal(1, NameHelper.NaturalnessScore("myType", "MyType"));
     }
 

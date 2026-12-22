@@ -1,4 +1,4 @@
-#pragma warning disable CA1303 // Do not pass literals as localized parameters
+#pragma warning disable CA1303
 
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Configs;
@@ -37,10 +37,10 @@ public class ComparisonBenchmarks
     private string _githubApiText = default!;
     private string _githubApiNextText = default!;
 
-    private static readonly Uri PetstoreUrl = new("https://petstore3.swagger.io/api/v3/openapi.json");
-    private static readonly Uri StripeApiUrl = new("https://raw.githubusercontent.com/stripe/openapi/master/openapi/spec3.yaml");
-    private static readonly Uri GithubApiUrl = new("https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.yaml");
-    private static readonly Uri GitHubApiNextUrl = new("https://raw.githubusercontent.com/github/rest-api-description/main/descriptions-next/api.github.com/api.github.com.yaml");
+    private static readonly Uri _petstoreUrl = new("https://petstore3.swagger.io/api/v3/openapi.json");
+    private static readonly Uri _stripeApiUrl = new("https://raw.githubusercontent.com/stripe/openapi/master/openapi/spec3.yaml");
+    private static readonly Uri _githubApiUrl = new("https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.yaml");
+    private static readonly Uri _gitHubApiNextUrl = new("https://raw.githubusercontent.com/github/rest-api-description/main/descriptions-next/api.github.com/api.github.com.yaml");
 
     private OpenApiDocument _petstoreDoc = default!;
     private OpenApiDocument _stripeApiDoc = default!;
@@ -53,14 +53,14 @@ public class ComparisonBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-#pragma warning disable VSTHRD002 // Avoid problematic synchronous waits
-        _petstoreText = LoadSpecFromUrlAsync(PetstoreUrl).GetAwaiter().GetResult();
-        _stripeApiText = LoadSpecFromUrlAsync(StripeApiUrl).GetAwaiter().GetResult();
-        _githubApiText = LoadSpecFromUrlAsync(GithubApiUrl).GetAwaiter().GetResult();
-        _githubApiNextText = LoadSpecFromUrlAsync(GitHubApiNextUrl).GetAwaiter().GetResult();
-#pragma warning restore VSTHRD002 // Avoid problematic synchronous waits
+#pragma warning disable VSTHRD002
+        _petstoreText = LoadSpecFromUrlAsync(_petstoreUrl).GetAwaiter().GetResult();
+        _stripeApiText = LoadSpecFromUrlAsync(_stripeApiUrl).GetAwaiter().GetResult();
+        _githubApiText = LoadSpecFromUrlAsync(_githubApiUrl).GetAwaiter().GetResult();
+        _githubApiNextText = LoadSpecFromUrlAsync(_gitHubApiNextUrl).GetAwaiter().GetResult();
+#pragma warning restore VSTHRD002
 
-        _current = new CSharpSchemaGenerator(); // Run with defaults
+        _current = new CSharpSchemaGenerator();
 
         _released = new ReleasedGeneratorProxy();
 

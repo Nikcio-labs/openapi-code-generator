@@ -1,8 +1,8 @@
-#pragma warning disable CA1031 // Do not catch general exception types
-#pragma warning disable CA1303 // Do not pass literals as localized parameters
+#pragma warning disable CA1031
+#pragma warning disable CA1303
 
-using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using OpenApiCodeGenerator;
 
 string outputDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "output"));
@@ -70,7 +70,6 @@ foreach ((string? name, string source) in specifications)
         Console.WriteLine($"FAIL ({sw.Elapsed.TotalSeconds:F1}s)");
         Console.WriteLine($"    Error: {ex.Message}");
 
-        // Write error report
         string errorPath = Path.Combine(outputDir, $"{name}.error.txt");
         await File.WriteAllTextAsync(errorPath, $"Source: {source}\n\n{ex}").ConfigureAwait(false);
         failed++;
