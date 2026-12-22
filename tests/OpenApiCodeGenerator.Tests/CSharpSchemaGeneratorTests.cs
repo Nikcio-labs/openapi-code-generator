@@ -653,6 +653,116 @@ public class CSharpSchemaGeneratorTests
     }
 
     [Fact]
+    public async Task Generate_FromText_InlineEnumDefaultWithCollidingMemberNames_RoundTripsDeduplicatedValue()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "T", "version": "1.0.0" },
+                            "paths": {},
+                            "components": {
+                                "schemas": {
+                                    "Config": {
+                                        "type": "object",
+                                        "properties": {
+                                            "mode": {
+                                                "type": "string",
+                                                "enum": ["a-b", "a_b"],
+                                                "default": "a_b"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public Mode? Mode { get; init; } = GeneratedModels.Mode.AB2;", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("public Mode? Mode { get; init; } = GeneratedModels.Mode.AB;", generatedCode, StringComparison.Ordinal);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+                using System.Text.Json;
+                using GeneratedModels;
+
+                Config config = new Config();
+                Console.WriteLine(config.Mode);
+                Console.WriteLine(JsonSerializer.Serialize(config));
+                """);
+
+        Assert.Equal("AB2", lines[^2]);
+        Assert.Equal("{\"mode\":\"a_b\"}", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_TopLevelEnumDefaultsWithCollidingMemberNames_RoundTripsDeduplicatedValues()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "T", "version": "1.0.0" },
+                            "paths": {},
+                            "components": {
+                                "schemas": {
+                                    "Mode": {
+                                        "type": "string",
+                                        "enum": ["a-b", "a_b"]
+                                    },
+                                    "Config": {
+                                        "type": "object",
+                                        "properties": {
+                                            "refMode": {
+                                                "$ref": "#/components/schemas/Mode",
+                                                "default": "a_b"
+                                            },
+                                            "allOfMode": {
+                                                "allOf": [{ "$ref": "#/components/schemas/Mode" }],
+                                                "default": "a_b"
+                                            },
+                                            "controlMode": {
+                                                "$ref": "#/components/schemas/Mode",
+                                                "default": "a-b"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public Mode RefMode { get; init; } = GeneratedModels.Mode.AB2;", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public Mode AllOfMode { get; init; } = GeneratedModels.Mode.AB2;", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public Mode ControlMode { get; init; } = GeneratedModels.Mode.AB;", generatedCode, StringComparison.Ordinal);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+                using System.Text.Json;
+                using GeneratedModels;
+
+                Config config = new Config();
+                Console.WriteLine($"{config.RefMode}|{config.AllOfMode}|{config.ControlMode}");
+                Console.WriteLine(JsonSerializer.Serialize(config));
+                """);
+
+        Assert.Equal("AB2|AB2|AB", lines[^2]);
+        Assert.Equal("{\"refMode\":\"a_b\",\"allOfMode\":\"a_b\",\"controlMode\":\"a-b\"}", lines[^1]);
+    }
+
+    [Fact]
     public void Generate_FromText_ReferencedEnumWithMatchingPropertyName_EmitsReferencedEnumOnce()
     {
         const string spec = """

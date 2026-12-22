@@ -34,38 +34,30 @@ internal sealed class EnumEmitter
 
         _writer.AppendBlock($"public enum {typeName}{underlyingType}", () =>
         {
-            string[] memberNames = new string[enumValues.Count];
-            var usedMemberNames = new NameRegistry();
+            IReadOnlyList<EnumMember> members = EnumMemberResolver.Resolve(schema);
 
-            for (int i = 0; i < enumValues.Count; i++)
+            for (int i = 0; i < members.Count; i++)
             {
-                string baseName = NameHelper.ToEnumMemberName(enumValues[i]);
-                memberNames[i] = usedMemberNames.ReserveUniqueName(baseName);
-            }
-
-            for (int i = 0; i < enumValues.Count; i++)
-            {
-                string rawValue = enumValues[i];
-                string memberName = memberNames[i];
-                bool isLast = i == enumValues.Count - 1;
+                EnumMember member = members[i];
+                bool isLast = i == members.Count - 1;
 
                 if (isStringEnum)
                 {
-                    _writer.AppendLine($"[JsonStringEnumMemberName(\"{CSharpEscaping.EscapeStringLiteral(rawValue)}\")]");
+                    _writer.AppendLine($"[JsonStringEnumMemberName(\"{CSharpEscaping.EscapeStringLiteral(member.RawValue)}\")]");
                 }
 
-                if (isIntegerEnum && long.TryParse(rawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+                if (isIntegerEnum && long.TryParse(member.RawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
                 {
-                    _writer.Append($"{memberName} = {rawValue}");
+                    _writer.Append($"{member.MemberName} = {member.RawValue}");
                 }
                 else if (SchemaClassifier.HasTypeFlag(schema, JsonSchemaType.Number)
-                    && double.TryParse(rawValue, NumberStyles.Any, CultureInfo.InvariantCulture, out _))
+                    && double.TryParse(member.RawValue, NumberStyles.Any, CultureInfo.InvariantCulture, out _))
                 {
-                    _writer.Append($"{memberName} = {rawValue}");
+                    _writer.Append($"{member.MemberName} = {member.RawValue}");
                 }
                 else
                 {
-                    _writer.Append(memberName);
+                    _writer.Append(member.MemberName);
                 }
 
                 _writer.AppendLineRaw(isLast ? "" : ",");

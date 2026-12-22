@@ -17,6 +17,8 @@ internal sealed class GenerationPlan
 
     public required IReadOnlySet<string> EnumTypeNames { get; init; }
 
+    public required IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> EnumMemberNames { get; init; }
+
     public required InlineEnumPlan InlineEnums { get; init; }
 
     public required TypeResolver TypeResolver { get; init; }
