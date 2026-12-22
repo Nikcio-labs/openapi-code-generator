@@ -1972,6 +1972,58 @@ public class CSharpSchemaGeneratorTests
     }
 
     [Fact]
+    public async Task Generate_FromText_PrefixedComponentAndHoistedInlineObject_CompilesWithWarningsAsErrors()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "Hoist Collision Test", "version": "1.0.0" },
+                            "components": {
+                                "schemas": {
+                                    "Foo": {
+                                        "type": "object",
+                                        "properties": {
+                                            "bar": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "x": { "type": "string" }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "ApiFooBar": {
+                                        "type": "object",
+                                        "properties": {
+                                            "original": { "type": "string" }
+                                        }
+                                    },
+                                    "Holder": {
+                                        "type": "object",
+                                        "properties": {
+                                            "orig": { "$ref": "#/components/schemas/ApiFooBar" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels",
+            ModelPrefix = "Api"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public partial record ApiFooBar2", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public partial record ApiApiFooBar", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public ApiApiFooBar? Orig { get; init; }", generatedCode, StringComparison.Ordinal);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
     public async Task Generate_FromText_InlineObject_CompilesWithoutImplicitUsings()
     {
         const string spec = """

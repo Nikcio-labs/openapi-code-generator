@@ -2205,6 +2205,69 @@ public class CSharpCodeEmitterTests
         Assert.Contains("public required FooBarBaz Baz { get; init; }", result, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Emit_HoistedObjectNameCollisionWithPrefixedComponent_PreservesOriginalAndDifferentiatesNames()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Foo"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["bar"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Object,
+                        Properties = new Dictionary<string, IOpenApiSchema>
+                        {
+                            ["x"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                        }
+                    }
+                }
+            },
+            ["ApiFooBar"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["original"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["Holder"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["orig"] = new OpenApiSchemaReference("ApiFooBar")
+                }
+            }
+        };
+        var options = new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "TestModels",
+            ModelPrefix = "Api"
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(options, schemas);
+
+        Assert.Contains("ApiFooBar", plan.Schemas.Keys);
+        Assert.Contains("ApiFooBar2", plan.Schemas.Keys);
+        Assert.Equal("ApiApiFooBar", plan.TypeNames["ApiFooBar"]);
+        Assert.Equal("ApiFooBar2", plan.TypeNames["ApiFooBar2"]);
+
+        string result = new CSharpCodeEmitter(plan).Emit();
+
+        Assert.Contains("public partial record ApiFoo", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record ApiFooBar2", result, StringComparison.Ordinal);
+        Assert.Contains("public ApiFooBar2? Bar { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public string? X { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record ApiApiFooBar", result, StringComparison.Ordinal);
+        Assert.Contains("public string? Original { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record ApiHolder", result, StringComparison.Ordinal);
+        Assert.Contains("public ApiApiFooBar? Orig { get; init; }", result, StringComparison.Ordinal);
+    }
+
     #endregion
 
     #region Default Value Emission
