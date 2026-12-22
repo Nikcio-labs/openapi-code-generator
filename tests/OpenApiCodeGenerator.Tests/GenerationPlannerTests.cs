@@ -135,4 +135,93 @@ public class GenerationPlannerTests
         Assert.True(plan.EmitBinaryStreamTypeAliasConverters);
         Assert.True(plan.EmitBinaryStreamJsonConverter);
     }
+
+    [Theory]
+    [InlineData("IOpenApiGeneratedTypeAlias")]
+    [InlineData("OpenApiGeneratedBinaryStreamJsonConverter")]
+    [InlineData("OpenApiGeneratedTypeAliasJsonConverter")]
+    [InlineData("OpenApiGeneratedBinaryStreamTypeAliasJsonConverter")]
+    public void Build_WithSchemaNameMatchingGeneratedHelper_ReservesDistinctTypeName(string helperName)
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            [helperName] = new OpenApiSchema { Type = JsonSchemaType.Integer }
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions(), schemas);
+
+        Assert.Equal(helperName + "2", plan.TypeNames[helperName]);
+    }
+
+    [Theory]
+    [InlineData("IOpenApiGenerated", "TypeAlias", "IOpenApiGeneratedTypeAlias")]
+    [InlineData("OpenApiGenerated", "BinaryStreamJsonConverter", "OpenApiGeneratedBinaryStreamJsonConverter")]
+    [InlineData("OpenApiGenerated", "TypeAliasJsonConverter", "OpenApiGeneratedTypeAliasJsonConverter")]
+    [InlineData("OpenApiGenerated", "BinaryStreamTypeAliasJsonConverter", "OpenApiGeneratedBinaryStreamTypeAliasJsonConverter")]
+    public void Build_WithModelPrefixFinalNameMatchingGeneratedHelper_ReservesDistinctTypeName(
+        string modelPrefix,
+        string schemaName,
+        string helperName)
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            [schemaName] = new OpenApiSchema { Type = JsonSchemaType.Integer }
+        };
+        var options = new GeneratorOptions { ModelPrefix = modelPrefix };
+
+        GenerationPlan plan = GenerationPlanner.Build(options, schemas);
+
+        Assert.Equal(helperName + "2", plan.TypeNames[schemaName]);
+    }
+
+    [Fact]
+    public void Build_WithHoistedInlineObjectNameMatchingGeneratedHelper_ReservesDistinctTypeName()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["OpenApiGenerated"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["binaryStreamJsonConverter"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Object,
+                        Properties = new Dictionary<string, IOpenApiSchema>
+                        {
+                            ["value"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                        }
+                    }
+                }
+            }
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions(), schemas);
+
+        Assert.Equal("OpenApiGeneratedBinaryStreamJsonConverter2", plan.TypeNames["OpenApiGeneratedBinaryStreamJsonConverter2"]);
+    }
+
+    [Fact]
+    public void Build_WithInlineEnumNameMatchingGeneratedHelper_ReservesDistinctTypeName()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Envelope"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["openApiGeneratedBinaryStreamJsonConverter"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Enum = [JsonValue.Create("first"), JsonValue.Create("second")]
+                    }
+                }
+            }
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions(), schemas);
+
+        Assert.Equal("OpenApiGeneratedBinaryStreamJsonConverter2", plan.InlineEnums.Declarations[0].TypeName);
+    }
 }

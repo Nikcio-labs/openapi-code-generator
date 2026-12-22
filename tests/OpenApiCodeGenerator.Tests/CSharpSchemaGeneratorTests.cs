@@ -3054,4 +3054,114 @@ public class CSharpSchemaGeneratorTests
     }
 
     #endregion
+
+    #region F8-10 generated helper identifier collisions
+
+    [Fact]
+    public async Task Generate_FromText_SchemaNameMatchingBinaryStreamHelper_CompilesWithWarningsAsErrors()
+    {
+        const string spec = """
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "t", "version": "1" },
+              "components": {
+                "schemas": {
+                  "OpenApiGeneratedBinaryStreamJsonConverter": { "type": "integer" },
+                  "M": {
+                    "type": "object",
+                    "properties": {
+                      "b": { "type": "string", "format": "binary" }
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamJsonConverter : JsonConverter<Stream>", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public readonly partial record struct OpenApiGeneratedBinaryStreamJsonConverter2(int Value)", generatedCode, StringComparison.Ordinal);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    [Theory]
+    [InlineData("IOpenApiGeneratedTypeAlias")]
+    [InlineData("OpenApiGeneratedBinaryStreamJsonConverter")]
+    [InlineData("OpenApiGeneratedTypeAliasJsonConverter")]
+    [InlineData("OpenApiGeneratedBinaryStreamTypeAliasJsonConverter")]
+    public async Task Generate_FromText_SchemaNameMatchingGeneratedHelper_CompilesWithWarningsAsErrors(string helperName)
+    {
+        string spec = $$"""
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "t", "version": "1" },
+              "components": {
+                "schemas": {
+                  "{{helperName}}": { "type": "integer" },
+                  "M": {
+                    "type": "object",
+                    "properties": {
+                      "b": { "type": "string", "format": "binary" }
+                    }
+                  },
+                  "FileContent": { "type": "string", "format": "binary" }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains($"public readonly partial record struct {helperName}2(int Value)", generatedCode, StringComparison.Ordinal);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_ModelPrefixFinalNameMatchingBinaryStreamHelper_CompilesWithWarningsAsErrors()
+    {
+        const string spec = """
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "t", "version": "1" },
+              "components": {
+                "schemas": {
+                  "BinaryStreamJsonConverter": { "type": "integer" },
+                  "M": {
+                    "type": "object",
+                    "properties": {
+                      "b": { "type": "string", "format": "binary" }
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels",
+            ModelPrefix = "OpenApiGenerated"
+        });
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamJsonConverter : JsonConverter<Stream>", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public readonly partial record struct OpenApiGeneratedBinaryStreamJsonConverter2(int Value)", generatedCode, StringComparison.Ordinal);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    #endregion
 }

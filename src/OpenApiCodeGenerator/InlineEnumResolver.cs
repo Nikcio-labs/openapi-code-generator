@@ -51,7 +51,7 @@ internal static class InlineEnumResolver
         var groups = candidates
             .GroupBy(candidate => candidate.EnumTypeName)
             .ToList();
-        var registry = new NameRegistry(typeNameMap.Values);
+        var registry = new NameRegistry(typeNameMap.Values.Concat(GeneratedIdentifiers.ReservedTypeNames));
 
         foreach (IGrouping<string, InlineEnumCandidate> group in groups)
         {
