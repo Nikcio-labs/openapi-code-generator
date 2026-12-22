@@ -14,22 +14,28 @@ internal static class NameCollisionResolver
             GeneratedIdentifiers.ReservedTypeNames);
     }
 
-    public static Dictionary<string, string> ResolvePropertyNames(IEnumerable<string> propertyNames, string typeName)
+    public static Dictionary<string, string> ResolvePropertyNames(
+        IEnumerable<string> propertyNames,
+        string typeName,
+        IEnumerable<string>? reservedNames = null)
     {
         return Resolve(
             propertyNames,
             name => NameHelper.ToPropertyName(name, typeName),
-            name => name);
+            name => name,
+            reservedNames,
+            differentiateReservedNames: true);
     }
 
     private static Dictionary<string, string> Resolve(
         IEnumerable<string> originalNames,
         Func<string, string> toBaseName,
         Func<string, string> finalizeName,
-        IEnumerable<string>? reservedNames = null)
+        IEnumerable<string>? reservedNames = null,
+        bool differentiateReservedNames = false)
     {
         var result = new Dictionary<string, string>();
-        var registry = new NameRegistry();
+        var registry = new NameRegistry(differentiateReservedNames ? reservedNames : null);
         var finalizedRegistry = new NameRegistry(reservedNames);
 
         var groups = originalNames
@@ -41,6 +47,19 @@ internal static class NameCollisionResolver
         {
             string baseName = group.Key;
             List<(string Original, string BaseName)> members = [.. group];
+
+            if (registry.Contains(baseName))
+            {
+                List<(string Original, string BaseName)> sortedReserved = [.. members.OrderBy(member => NameHelper.NaturalnessScore(member.Original, baseName))];
+                foreach ((string original, string _) in sortedReserved)
+                {
+                    string differentiated = NameHelper.ToDifferentiatedName(original, baseName, registry.UsedNames);
+                    result[original] = finalizedRegistry.ReserveUniqueName(finalizeName(differentiated));
+                    registry.TryReserve(differentiated);
+                }
+
+                continue;
+            }
 
             if (members.Count == 1)
             {

@@ -3435,6 +3435,84 @@ public class CSharpSchemaGeneratorTests
 
     #endregion
 
+    #region Record member collisions
+
+    [Fact]
+    public async Task Generate_FromText_SynthesizedRecordMemberProperty_CompilesWithAndWithoutImplicitUsings()
+    {
+        const string spec = """
+                        {
+                          "openapi": "3.0.3",
+                          "info": { "title": "T", "version": "1" },
+                          "components": {
+                            "schemas": {
+                              "Thing": {
+                                "type": "object",
+                                "properties": {
+                                  "equalityContract": { "type": "string" }
+                                }
+                              }
+                            }
+                          }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("[JsonPropertyName(\"equalityContract\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public string? EqualityContractCamelCase { get; init; }", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_AdditionalPropertiesPropertyAlongsideExtensionData_CompilesWithAndWithoutImplicitUsings()
+    {
+        const string spec = """
+                        {
+                          "openapi": "3.0.3",
+                          "info": { "title": "T", "version": "1" },
+                          "components": {
+                            "schemas": {
+                              "Flexible": {
+                                "type": "object",
+                                "properties": {
+                                  "name": { "type": "string" },
+                                  "additionalProperties": { "type": "string" }
+                                },
+                                "additionalProperties": { "type": "string" }
+                              }
+                            }
+                          }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("[JsonPropertyName(\"additionalProperties\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public string? AdditionalPropertiesCamelCase { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[JsonExtensionData]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public IReadOnlyDictionary<string, string>? AdditionalProperties { get; init; }", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    #endregion
+
     #region Deprecated / Obsolete
 
     [Fact]

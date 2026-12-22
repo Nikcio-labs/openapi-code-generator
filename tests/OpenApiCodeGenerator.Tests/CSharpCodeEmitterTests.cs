@@ -1427,6 +1427,101 @@ public class CSharpCodeEmitterTests
         Assert.Contains("public IReadOnlyDictionary<string, int>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Emit_RecordWithSynthesizedMemberPropertyNames_DifferentiatesAndPreservesJsonNames()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Thing"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["equalityContract"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                    ["printMembers"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                    ["toString"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                    ["ToString"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                    ["getHashCode"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                    ["equals"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                    ["clone"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[JsonPropertyName(\"equalityContract\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public string? EqualityContractCamelCase { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"printMembers\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public string? PrintMembersCamelCase { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"toString\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public string? ToStringCamelCase { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"ToString\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public string? ToStringPascalCase { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"getHashCode\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public string? GetHashCodeCamelCase { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"equals\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public string? EqualsLowercase { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"clone\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public string? CloneLowercase { get; init; }", result, StringComparison.Ordinal);
+
+        Assert.DoesNotContain("public string? EqualityContract { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public string? PrintMembers { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public string? ToString { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public string? GetHashCode { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public string? Equals { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public string? Clone { get; init; }", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_RecordWithAdditionalPropertiesPropertyAndExtensionData_DifferentiatesProperty()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Flexible"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["name"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                    ["additionalProperties"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                },
+                AdditionalProperties = new OpenApiSchema { Type = JsonSchemaType.String }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[JsonPropertyName(\"additionalProperties\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public string? AdditionalPropertiesCamelCase { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonExtensionData]", result, StringComparison.Ordinal);
+        Assert.Contains("public IReadOnlyDictionary<string, string>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public string? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_RecordWithAdditionalPropertiesPropertyWithoutExtensionData_PreservesPropertyName()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Control"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["additionalProperties"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[JsonPropertyName(\"additionalProperties\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public string? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[JsonExtensionData]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("IReadOnlyDictionary<string, string>? AdditionalProperties", result, StringComparison.Ordinal);
+    }
+
     #endregion
 
     #region DefaultNonNullable
