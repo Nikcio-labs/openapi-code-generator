@@ -43,6 +43,32 @@ internal static class SchemaInspector
         return result;
     }
 
+    public static IOpenApiSchema? ResolveAdditionalProperties(IOpenApiSchema schema)
+    {
+        if (schema.AdditionalProperties is { } additionalProperties)
+        {
+            return additionalProperties;
+        }
+
+        if (schema.AllOf is { Count: > 0 })
+        {
+            foreach (IOpenApiSchema sub in schema.AllOf)
+            {
+                if (sub is OpenApiSchemaReference)
+                {
+                    continue;
+                }
+
+                if (sub.AdditionalProperties is { } subAdditionalProperties)
+                {
+                    return subAdditionalProperties;
+                }
+            }
+        }
+
+        return null;
+    }
+
     public static HashSet<string> CollectRequired(IOpenApiSchema schema)
     {
         var result = new HashSet<string>(StringComparer.Ordinal);

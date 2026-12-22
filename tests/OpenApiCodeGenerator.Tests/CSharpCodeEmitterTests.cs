@@ -1108,6 +1108,99 @@ public class CSharpCodeEmitterTests
         Assert.Contains("AdditionalProperties", result, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Emit_AllOfInlinePropertiesWithAdditionalProperties_EmitsJsonExtensionData()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Composed"] = new OpenApiSchema
+            {
+                AllOf =
+                [
+                    new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Object,
+                        Required = new HashSet<string> { "known" },
+                        Properties = new Dictionary<string, IOpenApiSchema>
+                        {
+                            ["known"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                        }
+                    }
+                ],
+                AdditionalProperties = new OpenApiSchema { Type = JsonSchemaType.Integer }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public partial record Composed", result, StringComparison.Ordinal);
+        Assert.Contains("public required string Known { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonExtensionData]", result, StringComparison.Ordinal);
+        Assert.Contains("public IReadOnlyDictionary<string, int>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_AdditionalPropertiesOnInlineAllOfMember_EmitsJsonExtensionData()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Composed"] = new OpenApiSchema
+            {
+                AllOf =
+                [
+                    new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Object,
+                        Required = new HashSet<string> { "known" },
+                        Properties = new Dictionary<string, IOpenApiSchema>
+                        {
+                            ["known"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                        },
+                        AdditionalProperties = new OpenApiSchema { Type = JsonSchemaType.Integer }
+                    }
+                ]
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public partial record Composed", result, StringComparison.Ordinal);
+        Assert.Contains("public required string Known { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonExtensionData]", result, StringComparison.Ordinal);
+        Assert.Contains("public IReadOnlyDictionary<string, int>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DerivedRecordWithRefBaseAndAdditionalProperties_EmitsJsonExtensionData()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Base"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "baseKnown" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["baseKnown"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["Composed"] = new OpenApiSchema
+            {
+                AllOf =
+                [
+                    new OpenApiSchemaReference("Base")
+                ],
+                AdditionalProperties = new OpenApiSchema { Type = JsonSchemaType.Integer }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public partial record Composed : Base", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonExtensionData]", result, StringComparison.Ordinal);
+        Assert.Contains("public IReadOnlyDictionary<string, int>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+    }
+
     #endregion
 
     #region DefaultNonNullable

@@ -80,8 +80,8 @@ internal sealed class RecordEmitter
                     propertyNameMap[propertyName]);
             }
 
-            if (schema.AdditionalProperties is { } additionalProperties &&
-                schema.Properties is { Count: > 0 })
+            if (SchemaInspector.ResolveAdditionalProperties(schema) is { } additionalProperties &&
+                (properties.Count > 0 || baseType != null))
             {
                 string valueType = _typeResolver.Resolve(additionalProperties);
                 string dictionaryType = _options.UseImmutableDictionaries ? "IReadOnlyDictionary" : "Dictionary";
