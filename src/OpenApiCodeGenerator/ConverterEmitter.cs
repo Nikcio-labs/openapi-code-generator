@@ -88,14 +88,14 @@ internal sealed class ConverterEmitter
 
     public void EmitBinaryStreamTypeAliasJsonConverter()
     {
-        _writer.AppendBlock("file sealed class OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<TAlias> : JsonConverter<TAlias>\n    where TAlias : struct, IOpenApiGeneratedTypeAlias<TAlias, Stream>", () =>
+        _writer.AppendBlock("file sealed class OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<TAlias, TValue> : JsonConverter<TAlias>\n    where TAlias : struct, IOpenApiGeneratedTypeAlias<TAlias, TValue>\n    where TValue : Stream?", () =>
         {
             _writer.AppendLine("private static readonly OpenApiGeneratedBinaryStreamJsonConverter StreamConverter = new();");
             _writer.AppendLine();
             _writer.AppendBlock("public override TAlias Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)", () =>
             {
                 _writer.AppendLine("Stream stream = StreamConverter.Read(ref reader, typeof(Stream), options) ?? new MemoryStream();");
-                _writer.AppendLine("return TAlias.Create(stream);");
+                _writer.AppendLine("return TAlias.Create((TValue)(object)stream);");
             });
             _writer.AppendLine();
             _writer.AppendBlock("public override void Write(Utf8JsonWriter writer, TAlias value, JsonSerializerOptions options)", () => _writer.AppendLine("StreamConverter.Write(writer, value.Value, options);"));

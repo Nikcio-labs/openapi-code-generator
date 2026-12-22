@@ -578,9 +578,32 @@ public class CSharpCodeEmitterTests
 
         Assert.Contains("using System;", result, StringComparison.Ordinal);
         Assert.Contains("using System.IO;", result, StringComparison.Ordinal);
-        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<TAlias> : JsonConverter<TAlias>", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonConverter(typeof(OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<FileContent>))]", result, StringComparison.Ordinal);
+        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<TAlias, TValue> : JsonConverter<TAlias>", result, StringComparison.Ordinal);
+        Assert.Contains("where TAlias : struct, IOpenApiGeneratedTypeAlias<TAlias, TValue>", result, StringComparison.Ordinal);
+        Assert.Contains("where TValue : Stream?", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonConverter(typeof(OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<FileContent, Stream>))]", result, StringComparison.Ordinal);
         Assert.Contains("public readonly partial record struct FileContent(Stream Value) : IOpenApiGeneratedTypeAlias<FileContent, Stream>", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_NullableBinaryTypeAlias_UsesNullableStreamConverterArgument()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["NullableFileContent"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String | JsonSchemaType.Null,
+                Format = "binary"
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<TAlias, TValue> : JsonConverter<TAlias>", result, StringComparison.Ordinal);
+        Assert.Contains("where TAlias : struct, IOpenApiGeneratedTypeAlias<TAlias, TValue>", result, StringComparison.Ordinal);
+        Assert.Contains("where TValue : Stream?", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonConverter(typeof(OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<NullableFileContent, Stream?>))]", result, StringComparison.Ordinal);
+        Assert.Contains("public readonly partial record struct NullableFileContent(Stream? Value) : IOpenApiGeneratedTypeAlias<NullableFileContent, Stream?>", result, StringComparison.Ordinal);
     }
 
     [Fact]

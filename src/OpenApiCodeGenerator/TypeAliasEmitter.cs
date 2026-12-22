@@ -37,7 +37,7 @@ internal sealed class TypeAliasEmitter
         if (!_options.InlinePrimitiveTypeAliases)
         {
             string converterType = _typeResolver.IsBinaryStreamPropertyType(schema)
-                ? $"OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<{typeName}>"
+                ? $"OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<{typeName}, {resolvedType}>"
                 : $"OpenApiGeneratedTypeAliasJsonConverter<{typeName}, {resolvedType}>";
 
             _writer.AppendLine($"[JsonConverter(typeof({converterType}))]");
