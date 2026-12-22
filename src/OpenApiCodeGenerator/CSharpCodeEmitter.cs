@@ -66,6 +66,7 @@ internal class CSharpCodeEmitter
             }
 
             _writer.AppendLine("#nullable enable");
+            _writer.AppendLine("#pragma warning disable CS8019, CS9042");
             _writer.AppendLine();
 
             _writer.AppendLine("using System;");

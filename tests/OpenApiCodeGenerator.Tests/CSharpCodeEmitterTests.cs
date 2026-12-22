@@ -717,7 +717,7 @@ public class CSharpCodeEmitterTests
     }
 
     [Fact]
-    public void Emit_DoesNotIncludeWarningSuppressionPragmas()
+    public void Emit_IncludesSuppressionForUnusedUsings()
     {
         var schemas = new Dictionary<string, IOpenApiSchema>
         {
@@ -732,7 +732,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas, options);
 
-        Assert.DoesNotContain("#pragma warning", result, StringComparison.Ordinal);
+        Assert.Contains("#pragma warning disable CS8019", result, StringComparison.Ordinal);
     }
 
     [Fact]
