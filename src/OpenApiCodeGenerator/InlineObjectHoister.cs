@@ -25,7 +25,7 @@ internal static class InlineObjectHoister
         var typeNameMap = new Dictionary<string, string>(typeNames, StringComparer.Ordinal);
         var inlineObjectTypes = new Dictionary<IOpenApiSchema, string>(ReferenceEqualityComparer.Instance);
         var knownSchemas = new HashSet<IOpenApiSchema>(allSchemas.Values, ReferenceEqualityComparer.Instance);
-        var registry = new NameRegistry(typeNameMap.Values);
+        var registry = new NameRegistry(typeNameMap.Values.Concat(allSchemas.Keys));
         var visited = new HashSet<IOpenApiSchema>(ReferenceEqualityComparer.Instance);
         List<string> originalKeys = [.. allSchemas.Keys];
 
