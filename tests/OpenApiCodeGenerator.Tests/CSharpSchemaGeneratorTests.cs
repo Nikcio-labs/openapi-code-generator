@@ -392,6 +392,122 @@ public class CSharpSchemaGeneratorTests
     }
 
     [Fact]
+    public async Task Generate_DiscriminatorWithQuotedLiterals_CompilesSuccessfully()
+    {
+        string spec = """
+            {
+              "openapi": "3.0.3",
+              "info": { "title": "T", "version": "1" },
+              "components": {
+                "schemas": {
+                  "Circle": {
+                    "type": "object",
+                    "required": ["kind\"Name"],
+                    "properties": {
+                      "radius": { "type": "number" },
+                      "kind\"Name": { "type": "string" }
+                    }
+                  },
+                  "Rectangle": {
+                    "type": "object",
+                    "required": ["kind\"Name"],
+                    "properties": {
+                      "width": { "type": "number" },
+                      "kind\"Name": { "type": "string" }
+                    }
+                  },
+                  "Shape": {
+                    "oneOf": [
+                      { "$ref": "#/components/schemas/Circle" },
+                      { "$ref": "#/components/schemas/Rectangle" }
+                    ],
+                    "discriminator": {
+                      "propertyName": "kind\"Name",
+                      "mapping": {
+                        "circle\"kind": "#/components/schemas/Circle",
+                        "rectangle": "#/components/schemas/Rectangle"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "Test"
+        });
+        string result = generator.GenerateFromText(spec);
+
+        Assert.Contains("[JsonDerivedType(typeof(Circle), \"circle\\\"kind\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\\\"Name\")]", result, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(result, implicitUsings: true);
+        await AssertGeneratedCodeCompilesAsync(result, implicitUsings: false);
+    }
+
+    [Fact]
+    public async Task Generate_DiscriminatorWithBackslashAndNewlineLiterals_CompilesSuccessfully()
+    {
+        string spec = """
+            {
+              "openapi": "3.0.3",
+              "info": { "title": "T", "version": "1" },
+              "components": {
+                "schemas": {
+                  "Circle": {
+                    "type": "object",
+                    "required": ["kind\\Name\nLine"],
+                    "properties": {
+                      "radius": { "type": "number" },
+                      "kind\\Name\nLine": { "type": "string" }
+                    }
+                  },
+                  "Rectangle": {
+                    "type": "object",
+                    "required": ["kind\\Name\nLine"],
+                    "properties": {
+                      "width": { "type": "number" },
+                      "kind\\Name\nLine": { "type": "string" }
+                    }
+                  },
+                  "Shape": {
+                    "oneOf": [
+                      { "$ref": "#/components/schemas/Circle" },
+                      { "$ref": "#/components/schemas/Rectangle" }
+                    ],
+                    "discriminator": {
+                      "propertyName": "kind\\Name\nLine",
+                      "mapping": {
+                        "circle\\kind\nnew": "#/components/schemas/Circle",
+                        "rectangle": "#/components/schemas/Rectangle"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "Test"
+        });
+        string result = generator.GenerateFromText(spec);
+
+        Assert.Contains("[JsonDerivedType(typeof(Circle), \"circle\\\\kind\\nnew\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\\\\Name\\nLine\")]", result, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(result, implicitUsings: true);
+        await AssertGeneratedCodeCompilesAsync(result, implicitUsings: false);
+    }
+
+    [Fact]
     public void Generate_ComprehensiveApi_TypeAlias_Generated()
     {
         var generator = new CSharpSchemaGenerator(new GeneratorOptions

@@ -72,10 +72,10 @@ internal sealed class UnionEmitter
 
         foreach ((string discriminatorValue, string derivedType) in mapping)
         {
-            _writer.AppendLine($"[JsonDerivedType(typeof({derivedType}), \"{discriminatorValue}\")]");
+            _writer.AppendLine($"[JsonDerivedType(typeof({derivedType}), \"{CSharpEscaping.EscapeStringLiteral(discriminatorValue)}\")]");
         }
 
-        _writer.AppendLine($"[JsonPolymorphic(TypeDiscriminatorPropertyName = \"{discriminator.PropertyName}\")]");
+        _writer.AppendLine($"[JsonPolymorphic(TypeDiscriminatorPropertyName = \"{CSharpEscaping.EscapeStringLiteral(discriminator.PropertyName!)}\")]");
         _writer.AppendLine($"public abstract partial record {typeName};");
         _writer.AppendLine();
     }
@@ -99,7 +99,7 @@ internal sealed class UnionEmitter
             foreach (OpenApiSchemaReference variant in nonNullVariants.OfType<OpenApiSchemaReference>())
             {
                 string derivedName = NameHelper.ToTypeName(variant.Reference.Id, _options.ModelPrefix);
-                _writer.AppendLine($"[JsonDerivedType(typeof({derivedName}), \"{variant.Reference.Id}\")]");
+                _writer.AppendLine($"[JsonDerivedType(typeof({derivedName}), \"{CSharpEscaping.EscapeStringLiteral(variant.Reference.Id!)}\")]");
             }
         }
 
