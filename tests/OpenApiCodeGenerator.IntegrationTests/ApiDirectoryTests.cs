@@ -43,7 +43,6 @@ public class ApiDirectoryTests : IAsyncLifetime
     {
         ArgumentNullException.ThrowIfNull(apiId);
 
-
         using HttpResponseMessage response = await _http.GetAsync(specUrl, TestContext.Current.CancellationToken).ConfigureAwait(true);
         response.EnsureSuccessStatusCode();
 
@@ -56,11 +55,9 @@ public class ApiDirectoryTests : IAsyncLifetime
             GenerateFileHeader = true,
         });
 
-
         string code = generator.GenerateFromStream(stream);
 
         Assert.False(string.IsNullOrWhiteSpace(code), $"Generated code for {apiId} was empty.");
-
 
         string safeFileName = SanitizeFileName(apiId);
         string outputPath = Path.Combine(_outputDir, $"{safeFileName}.cs");
@@ -69,7 +66,6 @@ public class ApiDirectoryTests : IAsyncLifetime
 
     public static IEnumerable<object[]> GetAllApis()
     {
-
         List<ApiEntry> apis = LoadApisSync();
         foreach (ApiEntry api in apis)
         {
@@ -144,7 +140,6 @@ public class ApiDirectoryTests : IAsyncLifetime
             foreach (JsonProperty versionProp in versions.EnumerateObject())
             {
                 JsonElement versionObj = versionProp.Value;
-
 
                 string? specUrl = null;
                 if (versionObj.TryGetProperty("swaggerUrl", out JsonElement jsonUrl))

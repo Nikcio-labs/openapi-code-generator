@@ -146,7 +146,6 @@ public class NameHelperTests
     [Fact]
     public void ToDifferentiatedName_FallsBackToNumericIfAllElseFails()
     {
-
         var existing = new HashSet<string>
         {
             "Name", "NameLowercase", "NameCamelCase", "NamePascalCase",
@@ -176,7 +175,6 @@ public class NameHelperTests
     [Fact]
     public void NaturalnessScore_CamelCase_ReturnsOne()
     {
-
         Assert.Equal(1, NameHelper.NaturalnessScore("myType", "MyType"));
     }
 

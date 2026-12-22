@@ -31,22 +31,12 @@ internal sealed class EnumEmitter
         {
             List<string> enumValues = SchemaInspector.ExtractEnumValues(schema);
             string[] memberNames = new string[enumValues.Count];
-            var usedMemberNames = new HashSet<string>(StringComparer.Ordinal);
+            var usedMemberNames = new NameRegistry();
 
             for (int i = 0; i < enumValues.Count; i++)
             {
                 string baseName = NameHelper.ToEnumMemberName(enumValues[i]);
-                string memberName = baseName;
-                int suffix = 2;
-
-                while (usedMemberNames.Contains(memberName))
-                {
-                    memberName = baseName + suffix;
-                    suffix++;
-                }
-
-                usedMemberNames.Add(memberName);
-                memberNames[i] = memberName;
+                memberNames[i] = usedMemberNames.ReserveUniqueName(baseName);
             }
 
             for (int i = 0; i < enumValues.Count; i++)

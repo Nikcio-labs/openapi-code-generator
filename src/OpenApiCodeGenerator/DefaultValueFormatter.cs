@@ -10,29 +10,11 @@ namespace OpenApiCodeGenerator;
 internal sealed class DefaultValueFormatter
 {
     private readonly GeneratorOptions _options;
-    private readonly HashSet<string> _enumTypeNames;
+    private readonly IReadOnlySet<string> _enumTypeNames;
 
-    public DefaultValueFormatter(
-        GeneratorOptions options,
-        IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
-        IReadOnlyDictionary<(string SchemaName, string PropertyName), string> inlineEnumMap)
+    public DefaultValueFormatter(GeneratorOptions options, IReadOnlySet<string> enumTypeNames)
     {
         _options = options;
-        var enumTypeNames = new HashSet<string>(StringComparer.Ordinal);
-
-        foreach ((string name, IOpenApiSchema schema) in allSchemas)
-        {
-            if (SchemaClassifier.IsEnum(schema))
-            {
-                enumTypeNames.Add(NameHelper.ToTypeName(name, options.ModelPrefix));
-            }
-        }
-
-        foreach (string resolvedName in inlineEnumMap.Values)
-        {
-            enumTypeNames.Add(resolvedName);
-        }
-
         _enumTypeNames = enumTypeNames;
     }
 

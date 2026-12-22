@@ -10,12 +10,6 @@ internal sealed class CodeWriter
     private readonly StringBuilder _builder = new();
     private int _indent;
 
-    public void Clear()
-    {
-        _builder.Clear();
-        _indent = 0;
-    }
-
     public void AppendLine(string? text = null)
     {
         if (text == null)

@@ -43,21 +43,16 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.Contains("public partial record User", result, StringComparison.Ordinal);
-
 
         Assert.Contains("public required string Name { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("public required string Email { get; init; }", result, StringComparison.Ordinal);
 
-
         Assert.Contains("public int? Age { get; init; }", result, StringComparison.Ordinal);
-
 
         Assert.Contains("[JsonPropertyName(\"name\")]", result, StringComparison.Ordinal);
         Assert.Contains("[JsonPropertyName(\"email\")]", result, StringComparison.Ordinal);
         Assert.Contains("[JsonPropertyName(\"age\")]", result, StringComparison.Ordinal);
-
 
         Assert.Contains("/// <summary>", result, StringComparison.Ordinal);
         Assert.Contains("/// A user", result, StringComparison.Ordinal);
@@ -84,15 +79,11 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.Contains("public required string? RequiredNullable { get; init; }", result, StringComparison.Ordinal);
-
 
         Assert.Contains("public required string RequiredNonNull { get; init; }", result, StringComparison.Ordinal);
 
-
         Assert.Contains("public string? OptionalField { get; init; }", result, StringComparison.Ordinal);
-
 
         Assert.Contains("public string? OptionalNullable { get; init; }", result, StringComparison.Ordinal);
     }
@@ -211,9 +202,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.Contains("public required Address Address { get; init; }", result, StringComparison.Ordinal);
-
 
         Assert.Contains("public Address? AlternativeAddress { get; init; }", result, StringComparison.Ordinal);
     }
@@ -294,7 +283,6 @@ public class CSharpCodeEmitterTests
         Assert.Contains("Active", result, StringComparison.Ordinal);
         Assert.Contains("Inactive", result, StringComparison.Ordinal);
         Assert.Contains("Banned", result, StringComparison.Ordinal);
-
 
         Assert.Contains("[JsonStringEnumMemberName(\"active\")]", result, StringComparison.Ordinal);
         Assert.Contains("[JsonStringEnumMemberName(\"inactive\")]", result, StringComparison.Ordinal);
@@ -390,7 +378,6 @@ public class CSharpCodeEmitterTests
         Assert.Contains("Inactive", result, StringComparison.Ordinal);
         Assert.Contains("Banned", result, StringComparison.Ordinal);
 
-
         Assert.Contains("[JsonStringEnumMemberName(\"active\")]", result, StringComparison.Ordinal);
         Assert.Contains("[JsonStringEnumMemberName(\"inactive\")]", result, StringComparison.Ordinal);
         Assert.Contains("[JsonStringEnumMemberName(\"banned\")]", result, StringComparison.Ordinal);
@@ -435,9 +422,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.Contains("public partial record Cat : Pet", result, StringComparison.Ordinal);
-
 
         Assert.Contains("public required bool Indoor { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("public bool? Declawed { get; init; }", result, StringComparison.Ordinal);
@@ -854,10 +839,6 @@ public class CSharpCodeEmitterTests
     [Fact]
     public void Emit_DerivedRecord_DoesNotRedeclareBaseProperties()
     {
-
-
-
-
         var sharedProperties = new Dictionary<string, IOpenApiSchema>
         {
             ["@odata.type"] = new OpenApiSchema { Type = JsonSchemaType.String },
@@ -883,7 +864,6 @@ public class CSharpCodeEmitterTests
                         Required = new HashSet<string> { "@odata.type" },
                         Properties = new Dictionary<string, IOpenApiSchema>
                         {
-
                             ["@odata.type"] = new OpenApiSchema { Type = JsonSchemaType.String },
                             ["id"] = new OpenApiSchema { Type = JsonSchemaType.String },
 
@@ -896,17 +876,12 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.Contains("public partial record WorkbookTable : Entity", result, StringComparison.Ordinal);
-
 
         Assert.Contains("public string? Name { get; init; }", result, StringComparison.Ordinal);
 
-
-
         string workbookSection = result.Substring(result.IndexOf("public partial record WorkbookTable", StringComparison.Ordinal));
         string workbookBody = workbookSection.Substring(0, workbookSection.IndexOf('}', StringComparison.Ordinal) + 1);
-
 
         Assert.DoesNotContain("odataType", workbookBody, StringComparison.Ordinal);
 
@@ -920,9 +895,6 @@ public class CSharpCodeEmitterTests
     [Fact]
     public void Emit_DuplicatePropertyNamesAfterPascalCase_DifferentiatesMeaningfully()
     {
-
-
-
         var schemas = new Dictionary<string, IOpenApiSchema>
         {
             ["Asset"] = new OpenApiSchema
@@ -939,16 +911,12 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.Contains("public partial record Asset", result, StringComparison.Ordinal);
-
 
         Assert.Contains("public string? Name { get; init; }", result, StringComparison.Ordinal);
 
-
         Assert.Contains("public string? Id { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("[JsonPropertyName(\"id\")]", result, StringComparison.Ordinal);
-
 
         Assert.Contains("public string? UnderscoreId { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("[JsonPropertyName(\"_id\")]", result, StringComparison.Ordinal);
@@ -973,14 +941,11 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.Contains("public string? Name { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("[JsonPropertyName(\"Name\")]", result, StringComparison.Ordinal);
 
-
         Assert.Contains("public string? UnderscoreName { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("[JsonPropertyName(\"_name\")]", result, StringComparison.Ordinal);
-
 
         Assert.Contains("public string? NameLowercase { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("[JsonPropertyName(\"name\")]", result, StringComparison.Ordinal);
@@ -993,10 +958,6 @@ public class CSharpCodeEmitterTests
     [Fact]
     public void Emit_SchemasWithSameTypeName_EmitsBothWithDifferentiatedNames()
     {
-
-
-
-
         var schemas = new Dictionary<string, IOpenApiSchema>
         {
             ["my_string"] = new OpenApiSchema { Type = JsonSchemaType.String },
@@ -1013,12 +974,9 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.Contains("public readonly partial record struct MyString(string Value) : IOpenApiGeneratedTypeAlias<MyString, string>", result, StringComparison.Ordinal);
 
-
         Assert.Contains("public readonly partial record struct MyUnderscoreString(string Value) : IOpenApiGeneratedTypeAlias<MyUnderscoreString, string>", result, StringComparison.Ordinal);
-
 
         Assert.Contains("public partial record User", result, StringComparison.Ordinal);
     }
@@ -1026,7 +984,6 @@ public class CSharpCodeEmitterTests
     [Fact]
     public void Emit_SchemasWithDifferentCasingProducingSameTypeName_EmitsBothWithDifferentiatedNames()
     {
-
         var schemas = new Dictionary<string, IOpenApiSchema>
         {
             ["myType"] = new OpenApiSchema { Type = JsonSchemaType.String },
@@ -1035,9 +992,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.Contains("public readonly partial record struct MyType(string Value) : IOpenApiGeneratedTypeAlias<MyType, string>", result, StringComparison.Ordinal);
-
 
         Assert.Contains("public readonly partial record struct MyTypeCamelCase(string Value) : IOpenApiGeneratedTypeAlias<MyTypeCamelCase, string>", result, StringComparison.Ordinal);
     }
@@ -1108,10 +1063,8 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas, options);
 
-
         Assert.Contains("public bool Enabled { get; init; } = true;", result, StringComparison.Ordinal);
         Assert.DoesNotContain("bool? Enabled", result, StringComparison.Ordinal);
-
 
         Assert.Contains("public int? Threshold { get; init; }", result, StringComparison.Ordinal);
     }
@@ -1161,9 +1114,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.Contains("public Status? Status { get; init; }", result, StringComparison.Ordinal);
-
 
         int enumCount = CountOccurrences(result, "public enum Status");
         Assert.Equal(1, enumCount);
@@ -1172,8 +1123,6 @@ public class CSharpCodeEmitterTests
     [Fact]
     public void Emit_ConflictingInlineEnumsAcrossSchemas_EmitsBothWithDifferentiatedNames()
     {
-
-
         var schemas = new Dictionary<string, IOpenApiSchema>
         {
             ["Order"] = new OpenApiSchema
@@ -1214,15 +1163,11 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.Contains("public partial record Order", result, StringComparison.Ordinal);
         Assert.Contains("public partial record User", result, StringComparison.Ordinal);
 
-
-
         int enumCount = CountOccurrences(result, "public enum ");
         Assert.Equal(2, enumCount);
-
 
         Assert.Contains("Pending", result, StringComparison.Ordinal);
         Assert.Contains("Shipped", result, StringComparison.Ordinal);
@@ -1233,9 +1178,6 @@ public class CSharpCodeEmitterTests
     [Fact]
     public void Emit_MixedMatchingAndConflictingInlineEnums_HandlesCorrectly()
     {
-
-
-
         var schemas = new Dictionary<string, IOpenApiSchema>
         {
             ["Order"] = new OpenApiSchema
@@ -1290,7 +1232,6 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         int enumCount = CountOccurrences(result, "public enum ");
         Assert.Equal(2, enumCount);
     }
@@ -1338,11 +1279,9 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.Contains("public partial record UserPermissions", result, StringComparison.Ordinal);
         Assert.Contains("public bool? Issues { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("public bool? PullRequests { get; init; }", result, StringComparison.Ordinal);
-
 
         Assert.Contains("public required UserPermissions Permissions { get; init; }", result, StringComparison.Ordinal);
         Assert.DoesNotContain("public required object Permissions", result, StringComparison.Ordinal);
@@ -1697,13 +1636,9 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.Contains("public partial record UserAddress", result, StringComparison.Ordinal);
 
-
-
         Assert.Contains("public partial record UserAddress2", result, StringComparison.Ordinal);
-
 
         Assert.Contains("public required UserAddress2 Address { get; init; }", result, StringComparison.Ordinal);
     }
@@ -1955,7 +1890,6 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.Contains("public required object Id { get; init; }", result, StringComparison.Ordinal);
     }
 
@@ -1979,7 +1913,6 @@ public class CSharpCodeEmitterTests
         };
 
         string result = Generate(schemas);
-
 
         Assert.Contains("public required IReadOnlyDictionary<string, object?> Payload { get; init; }", result, StringComparison.Ordinal);
         Assert.DoesNotContain("public required object Payload", result, StringComparison.Ordinal);
@@ -2071,7 +2004,6 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.DoesNotContain("public partial record ContainerItem", result, StringComparison.Ordinal);
 
         Assert.Contains("public required Base Item { get; init; }", result, StringComparison.Ordinal);
@@ -2090,7 +2022,6 @@ public class CSharpCodeEmitterTests
         };
 
         string result = Generate(schemas);
-
 
         Assert.Contains("public partial record EmptyObject", result, StringComparison.Ordinal);
     }
@@ -2148,7 +2079,6 @@ public class CSharpCodeEmitterTests
     [Fact]
     public void Emit_HoistedObjectNameCollisionBetweenTwoHoistedObjects_DifferentiatesNames()
     {
-
         var schemas = new Dictionary<string, IOpenApiSchema>
         {
             ["Foo"] = new OpenApiSchema
@@ -2186,8 +2116,6 @@ public class CSharpCodeEmitterTests
         };
 
         string result = Generate(schemas);
-
-
 
         Assert.Contains("public partial record FooBar2", result, StringComparison.Ordinal);
         Assert.Contains("public partial record FooBarBaz", result, StringComparison.Ordinal);
@@ -2426,7 +2354,6 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.DoesNotContain("Name { get; init; } =", result, StringComparison.Ordinal);
     }
 
@@ -2457,7 +2384,6 @@ public class CSharpCodeEmitterTests
         };
 
         string result = Generate(schemas, options);
-
 
         Assert.Contains("= null!;", result, StringComparison.Ordinal);
         Assert.DoesNotContain("\"hello\"", result, StringComparison.Ordinal);
@@ -2611,7 +2537,6 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.Contains("= null!;", result, StringComparison.Ordinal);
     }
 
@@ -2685,7 +2610,6 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-
         Assert.DoesNotContain("Metadata { get; init; } =", result, StringComparison.Ordinal);
     }
 
@@ -2711,7 +2635,6 @@ public class CSharpCodeEmitterTests
         };
 
         string result = Generate(schemas);
-
 
         Assert.Contains("public required int Retries { get; init; } = 5;", result, StringComparison.Ordinal);
     }
@@ -3139,7 +3062,6 @@ public class CSharpCodeEmitterTests
         };
 
         string result = Generate(schemas);
-
 
         string tempRoot = Path.Combine(
             AppContext.BaseDirectory, "..", "..", "..", "..",

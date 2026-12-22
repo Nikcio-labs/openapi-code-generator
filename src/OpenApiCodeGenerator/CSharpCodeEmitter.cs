@@ -35,9 +35,8 @@ internal class CSharpCodeEmitter
         {
             _plan = plan;
             _docComments = new DocCommentEmitter(plan.Options, _writer);
-            var knownSchemas = new HashSet<IOpenApiSchema>(plan.Schemas.Values, ReferenceEqualityComparer.Instance);
             var validationAttributes = new ValidationAttributeEmitter(plan.Options, _writer);
-            var defaultValues = new DefaultValueFormatter(plan.Options, plan.Schemas, plan.InlineEnums.Map);
+            var defaultValues = new DefaultValueFormatter(plan.Options, plan.EnumTypeNames);
 
             _converters = new ConverterEmitter(_writer);
             _enums = new EnumEmitter(_writer, _docComments);
@@ -46,7 +45,7 @@ internal class CSharpCodeEmitter
                 _writer,
                 plan.TypeResolver,
                 plan.Schemas,
-                knownSchemas,
+                plan.KnownSchemas,
                 plan.InlineEnums.Map,
                 _docComments,
                 validationAttributes,

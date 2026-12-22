@@ -13,6 +13,10 @@ internal sealed class GenerationPlan
 
     public required IReadOnlyDictionary<string, string> TypeNames { get; init; }
 
+    public required IReadOnlySet<IOpenApiSchema> KnownSchemas { get; init; }
+
+    public required IReadOnlySet<string> EnumTypeNames { get; init; }
+
     public required InlineEnumPlan InlineEnums { get; init; }
 
     public required TypeResolver TypeResolver { get; init; }

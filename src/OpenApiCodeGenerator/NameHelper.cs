@@ -10,8 +10,8 @@ namespace OpenApiCodeGenerator;
 /// </summary>
 internal static partial class NameHelper
 {
-    private const string _unknownTypeName = "UnknownType";
-    private const string _unknownName = "Unknown";
+    private const string UnknownTypeName = "UnknownType";
+    private const string UnknownName = "Unknown";
     private static readonly ConcurrentDictionary<string, string> _validatedPrefixes = new();
 
     internal static HashSet<string> CSharpKeywords { get; } =
@@ -36,7 +36,7 @@ internal static partial class NameHelper
     {
         if (string.IsNullOrWhiteSpace(schemaName))
         {
-            return ApplyTypePrefix(_unknownTypeName, prefix);
+            return ApplyTypePrefix(UnknownTypeName, prefix);
         }
 
         if (schemaName.Contains('/', StringComparison.Ordinal))
@@ -49,7 +49,7 @@ internal static partial class NameHelper
 
         if (result.Length == 0)
         {
-            return ApplyTypePrefix(_unknownTypeName, prefix);
+            return ApplyTypePrefix(UnknownTypeName, prefix);
         }
 
         if (char.IsDigit(result[0]))
@@ -105,7 +105,7 @@ internal static partial class NameHelper
     {
         if (string.IsNullOrWhiteSpace(propertyName))
         {
-            return _unknownName;
+            return UnknownName;
         }
 
         string result = ToPascalCase(propertyName);
@@ -113,7 +113,7 @@ internal static partial class NameHelper
 
         if (result.Length == 0)
         {
-            return _unknownName;
+            return UnknownName;
         }
 
         if (char.IsDigit(result[0]))
@@ -138,7 +138,7 @@ internal static partial class NameHelper
     {
         if (string.IsNullOrWhiteSpace(value))
         {
-            return _unknownName;
+            return UnknownName;
         }
 
         string result = ToPascalCase(value);
@@ -146,7 +146,7 @@ internal static partial class NameHelper
 
         if (result.Length == 0)
         {
-            return _unknownName;
+            return UnknownName;
         }
 
         if (char.IsDigit(result[0]))

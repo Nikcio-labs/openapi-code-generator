@@ -1,16 +1,28 @@
+using System.Collections.ObjectModel;
 using Microsoft.OpenApi;
 
 namespace OpenApiCodeGenerator;
+
+internal sealed class InlineObjectHoistResult
+{
+    public required IReadOnlyDictionary<string, IOpenApiSchema> Schemas { get; init; }
+
+    public required IReadOnlyDictionary<string, string> TypeNames { get; init; }
+
+    public required IReadOnlyDictionary<IOpenApiSchema, string> InlineObjectTypes { get; init; }
+}
 
 /// <summary>
 /// Discovers inline object, composition, and union schemas and hoists them into named declarations.
 /// </summary>
 internal static class InlineObjectHoister
 {
-    public static Dictionary<IOpenApiSchema, string> Hoist(
-        Dictionary<string, IOpenApiSchema> allSchemas,
-        Dictionary<string, string> typeNameMap)
+    public static InlineObjectHoistResult Hoist(
+        IReadOnlyDictionary<string, IOpenApiSchema> schemas,
+        IReadOnlyDictionary<string, string> typeNames)
     {
+        var allSchemas = new Dictionary<string, IOpenApiSchema>(schemas, StringComparer.Ordinal);
+        var typeNameMap = new Dictionary<string, string>(typeNames, StringComparer.Ordinal);
         var inlineObjectTypes = new Dictionary<IOpenApiSchema, string>(ReferenceEqualityComparer.Instance);
         var knownSchemas = new HashSet<IOpenApiSchema>(allSchemas.Values, ReferenceEqualityComparer.Instance);
         var registry = new NameRegistry(typeNameMap.Values);
@@ -32,7 +44,12 @@ internal static class InlineObjectHoister
                 inlineObjectTypes);
         }
 
-        return inlineObjectTypes;
+        return new InlineObjectHoistResult
+        {
+            Schemas = new ReadOnlyDictionary<string, IOpenApiSchema>(allSchemas),
+            TypeNames = new ReadOnlyDictionary<string, string>(typeNameMap),
+            InlineObjectTypes = new ReadOnlyDictionary<IOpenApiSchema, string>(inlineObjectTypes),
+        };
     }
 
     private static void DiscoverInlineObjects(
@@ -184,12 +201,11 @@ internal static class InlineObjectHoister
         Dictionary<IOpenApiSchema, string> inlineObjectTypes,
         bool discoverChildren)
     {
-        string typeName = SynthesizeInlineTypeName(enclosingTypeName, propertyName, registry);
+        string typeName = registry.ReserveUniqueName(enclosingTypeName + NameHelper.ToPropertyName(propertyName));
         inlineObjectTypes[schema] = typeName;
         allSchemas[typeName] = schema;
         knownSchemas.Add(schema);
         typeNameMap[typeName] = typeName;
-        registry.TryReserve(typeName);
 
         if (discoverChildren)
         {
@@ -205,15 +221,5 @@ internal static class InlineObjectHoister
         }
 
         return typeName;
-    }
-
-    private static string SynthesizeInlineTypeName(
-        string enclosingTypeName,
-        string propertyName,
-        NameRegistry registry)
-    {
-        string pascalPropertyName = NameHelper.ToPropertyName(propertyName);
-        string candidate = enclosingTypeName + pascalPropertyName;
-        return registry.Contains(candidate) ? registry.FindUniqueName(candidate) : candidate;
     }
 }

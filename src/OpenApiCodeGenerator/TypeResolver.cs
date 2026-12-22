@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.OpenApi;
 
@@ -13,20 +12,18 @@ internal class TypeResolver
     private readonly IReadOnlyDictionary<string, IOpenApiSchema> _allSchemas;
     private readonly IReadOnlyDictionary<IOpenApiSchema, string> _inlineObjectTypes;
 
-    public TypeResolver(GeneratorOptions options, IDictionary<string, IOpenApiSchema> allSchemas)
+    public TypeResolver(GeneratorOptions options, IReadOnlyDictionary<string, IOpenApiSchema> allSchemas)
         : this(options, allSchemas, null)
     {
     }
 
     public TypeResolver(
         GeneratorOptions options,
-        IDictionary<string, IOpenApiSchema> allSchemas,
+        IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
         IReadOnlyDictionary<IOpenApiSchema, string>? inlineObjectTypes)
     {
         _options = options;
-        _allSchemas = allSchemas as IReadOnlyDictionary<string, IOpenApiSchema>
-            ?? new ReadOnlyDictionary<string, IOpenApiSchema>(
-                new Dictionary<string, IOpenApiSchema>(allSchemas, StringComparer.Ordinal));
+        _allSchemas = allSchemas;
         _inlineObjectTypes = inlineObjectTypes
             ?? new Dictionary<IOpenApiSchema, string>(ReferenceEqualityComparer.Instance);
     }

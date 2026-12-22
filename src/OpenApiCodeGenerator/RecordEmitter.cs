@@ -77,7 +77,6 @@ internal sealed class RecordEmitter
                     propertySchema,
                     requiredProperties.Contains(propertyName),
                     schemaName,
-                    typeName,
                     propertyNameMap[propertyName]);
             }
 
@@ -99,13 +98,11 @@ internal sealed class RecordEmitter
         IOpenApiSchema propertySchema,
         bool isRequired,
         string schemaName,
-        string enclosingTypeName,
-        string csharpNameOverride)
+        string csharpPropertyName)
     {
         _docComments.Emit(propertySchema.Description);
         _docComments.EmitObsolete(propertySchema);
 
-        string csharpPropertyName = csharpNameOverride;
         string? jsonName = NameHelper.GetJsonPropertyName(propertyName, csharpPropertyName);
 
         string typeName;

@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using Microsoft.OpenApi;
 
 namespace OpenApiCodeGenerator;
@@ -13,21 +12,22 @@ internal static class GenerationPlanner
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(schemas);
 
-        var allSchemas = new Dictionary<string, IOpenApiSchema>(schemas, StringComparer.Ordinal);
-        Dictionary<string, string> typeNames = NameCollisionResolver.ResolveTypeNames(allSchemas.Keys, options.ModelPrefix);
-        Dictionary<IOpenApiSchema, string> inlineObjectTypes = InlineObjectHoister.Hoist(allSchemas, typeNames);
-        var readOnlySchemas = new ReadOnlyDictionary<string, IOpenApiSchema>(allSchemas);
-        var readOnlyTypeNames = new ReadOnlyDictionary<string, string>(typeNames);
-        var typeResolver = new TypeResolver(options, readOnlySchemas, inlineObjectTypes);
-        var knownSchemas = new HashSet<IOpenApiSchema>(readOnlySchemas.Values, ReferenceEqualityComparer.Instance);
-        InlineEnumPlan inlineEnums = InlineEnumResolver.Resolve(readOnlySchemas, knownSchemas, readOnlyTypeNames, options);
-        FeatureFlags flags = DetectFeatures(options, readOnlySchemas, typeResolver);
+        var initialSchemas = new Dictionary<string, IOpenApiSchema>(schemas, StringComparer.Ordinal);
+        Dictionary<string, string> initialTypeNames = NameCollisionResolver.ResolveTypeNames(initialSchemas.Keys, options.ModelPrefix);
+        InlineObjectHoistResult hoistResult = InlineObjectHoister.Hoist(initialSchemas, initialTypeNames);
+        var typeResolver = new TypeResolver(options, hoistResult.Schemas, hoistResult.InlineObjectTypes);
+        var knownSchemas = new HashSet<IOpenApiSchema>(hoistResult.Schemas.Values, ReferenceEqualityComparer.Instance);
+        InlineEnumPlan inlineEnums = InlineEnumResolver.Resolve(hoistResult.Schemas, knownSchemas, hoistResult.TypeNames, options);
+        HashSet<string> enumTypeNames = CollectEnumTypeNames(hoistResult.Schemas, inlineEnums.Map, options.ModelPrefix);
+        FeatureFlags flags = DetectFeatures(options, hoistResult.Schemas, typeResolver);
 
         return new GenerationPlan
         {
             Options = options,
-            Schemas = readOnlySchemas,
-            TypeNames = readOnlyTypeNames,
+            Schemas = hoistResult.Schemas,
+            TypeNames = hoistResult.TypeNames,
+            KnownSchemas = knownSchemas,
+            EnumTypeNames = enumTypeNames,
             InlineEnums = inlineEnums,
             TypeResolver = typeResolver,
             EmitGenericTypeAliasConverters = flags.EmitGenericTypeAliasConverters,
@@ -35,6 +35,29 @@ internal static class GenerationPlanner
             EmitBinaryStreamJsonConverter = flags.EmitBinaryStreamJsonConverter,
             EmitValidationAttributes = flags.EmitValidationAttributes,
         };
+    }
+
+    private static HashSet<string> CollectEnumTypeNames(
+        IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
+        IReadOnlyDictionary<(string SchemaName, string PropertyName), string> inlineEnumMap,
+        string? modelPrefix)
+    {
+        var enumTypeNames = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach ((string name, IOpenApiSchema schema) in allSchemas)
+        {
+            if (SchemaClassifier.IsEnum(schema))
+            {
+                enumTypeNames.Add(NameHelper.ToTypeName(name, modelPrefix));
+            }
+        }
+
+        foreach (string resolvedName in inlineEnumMap.Values)
+        {
+            enumTypeNames.Add(resolvedName);
+        }
+
+        return enumTypeNames;
     }
 
     private static FeatureFlags DetectFeatures(
@@ -51,27 +74,37 @@ internal static class GenerationPlanner
         {
             if (!options.InlinePrimitiveTypeAliases)
             {
-                if (typeResolver.UsesGenericTypeAliasJsonConverter(schema))
+                if (!hasTypeAliasConverter && typeResolver.UsesGenericTypeAliasJsonConverter(schema))
                 {
                     hasTypeAliasConverter = true;
                 }
 
-                if (SchemaClassifier.IsTypeAlias(schema) && typeResolver.IsBinaryStreamPropertyType(schema))
+                if (!hasBinaryTypeAliasConverter && SchemaClassifier.IsTypeAlias(schema) && typeResolver.IsBinaryStreamPropertyType(schema))
                 {
                     hasBinaryTypeAliasConverter = true;
                 }
             }
 
+            if (hasBinaryStreamProperty && (!options.EmitValidationAttributes || hasValidationConstraints))
+            {
+                continue;
+            }
+
             foreach (IOpenApiSchema propertySchema in SchemaInspector.CollectProperties(schema).Values)
             {
-                if (typeResolver.IsBinaryStreamPropertyType(propertySchema))
+                if (!hasBinaryStreamProperty && typeResolver.IsBinaryStreamPropertyType(propertySchema))
                 {
                     hasBinaryStreamProperty = true;
                 }
 
-                if (options.EmitValidationAttributes && ValidationAttributeEmitter.HasValidationConstraints(propertySchema))
+                if (options.EmitValidationAttributes && !hasValidationConstraints && ValidationAttributeEmitter.HasValidationConstraints(propertySchema))
                 {
                     hasValidationConstraints = true;
+                }
+
+                if (hasBinaryStreamProperty && (!options.EmitValidationAttributes || hasValidationConstraints))
+                {
+                    break;
                 }
             }
         }

@@ -31,6 +31,7 @@ internal static class InlineEnumResolver
         GeneratorOptions options)
     {
         var map = new Dictionary<(string SchemaName, string PropertyName), string>();
+        var declarations = new List<InlineEnumDeclaration>();
         var candidates = new List<InlineEnumCandidate>();
 
         foreach ((string schemaName, IOpenApiSchema schema) in allSchemas)
@@ -63,6 +64,7 @@ internal static class InlineEnumResolver
             {
                 string resolvedName = NameHelper.ApplyTypePrefix(baseName, options.ModelPrefix);
                 resolvedName = registry.ReserveUniqueName(resolvedName);
+                declarations.Add(new InlineEnumDeclaration(valueGroups[0].First().Schema, resolvedName));
                 foreach (InlineEnumCandidate candidate in valueGroups[0])
                 {
                     map[(candidate.SchemaName, candidate.PropertyName)] = resolvedName;
@@ -75,27 +77,12 @@ internal static class InlineEnumResolver
                     InlineEnumCandidate first = valueGroup.First();
                     string schemaTypeName = typeNameMap.GetValueOrDefault(first.SchemaName, first.SchemaName);
                     string candidateName = registry.ReserveUniqueName(schemaTypeName + baseName);
+                    declarations.Add(new InlineEnumDeclaration(first.Schema, candidateName));
                     foreach (InlineEnumCandidate candidate in valueGroup)
                     {
                         map[(candidate.SchemaName, candidate.PropertyName)] = candidateName;
                     }
                 }
-            }
-        }
-
-        var declarations = new List<InlineEnumDeclaration>();
-        var emitted = new HashSet<string>(StringComparer.Ordinal);
-        foreach (((string schemaName, string propertyName), string resolvedName) in map)
-        {
-            if (!emitted.Add(resolvedName))
-            {
-                continue;
-            }
-
-            Dictionary<string, IOpenApiSchema> properties = SchemaInspector.CollectProperties(allSchemas[schemaName]);
-            if (properties.TryGetValue(propertyName, out IOpenApiSchema? enumSchema))
-            {
-                declarations.Add(new InlineEnumDeclaration(enumSchema, resolvedName));
             }
         }
 

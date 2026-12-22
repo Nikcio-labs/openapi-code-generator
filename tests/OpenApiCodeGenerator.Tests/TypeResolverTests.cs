@@ -8,7 +8,7 @@ namespace OpenApiCodeGenerator.Tests;
 /// </summary>
 public class TypeResolverTests
 {
-    private static TypeResolver CreateResolver(GeneratorOptions? options = null, IDictionary<string, IOpenApiSchema>? schemas = null)
+    private static TypeResolver CreateResolver(GeneratorOptions? options = null, IReadOnlyDictionary<string, IOpenApiSchema>? schemas = null)
     {
         return new TypeResolver(options ?? new GeneratorOptions(), schemas ?? new Dictionary<string, IOpenApiSchema>());
     }
@@ -216,7 +216,6 @@ public class TypeResolverTests
     {
         TypeResolver resolver = CreateResolver();
         var schema = new OpenApiSchema { Type = JsonSchemaType.Object };
-
 
         Assert.Equal("IReadOnlyDictionary<string, object?>", resolver.Resolve(schema));
     }
