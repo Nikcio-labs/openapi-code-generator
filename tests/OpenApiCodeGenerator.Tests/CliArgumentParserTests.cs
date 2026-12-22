@@ -177,4 +177,48 @@ public class CliArgumentParserTests
         Assert.True(result.IncludeUsageHint);
         Assert.Equal("Error: Missing value for --include-schema", result.ErrorMessage);
     }
+
+    [Fact]
+    public void Parse_UnknownOptionBeforeInput_ReturnsUnknownOptionError()
+    {
+        CliParseResult result = CliArgumentParser.Parse(["--bogus", "spec.yaml"]);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.True(result.IncludeUsageHint);
+        Assert.Equal("Error: Unknown option: --bogus", result.ErrorMessage);
+        Assert.Null(result.Invocation);
+    }
+
+    [Fact]
+    public void Parse_UnknownOptionAfterInput_ReturnsUnknownOptionError()
+    {
+        CliParseResult result = CliArgumentParser.Parse(["spec.yaml", "--no-doc-coments"]);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.True(result.IncludeUsageHint);
+        Assert.Equal("Error: Unknown option: --no-doc-coments", result.ErrorMessage);
+        Assert.Null(result.Invocation);
+    }
+
+    [Fact]
+    public void Parse_UnknownOptionAfterOutput_ReturnsUnknownOptionError()
+    {
+        CliParseResult result = CliArgumentParser.Parse(["spec.yaml", "Models.cs", "--bogus"]);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.True(result.IncludeUsageHint);
+        Assert.Equal("Error: Unknown option: --bogus", result.ErrorMessage);
+        Assert.Null(result.Invocation);
+    }
+
+    [Fact]
+    public void Parse_DashPrefixedOptionValue_IsConsumedAsValue()
+    {
+        CliParseResult result = CliArgumentParser.Parse(["spec.yaml", "-o", "-weird"]);
+
+        Assert.Null(result.ErrorMessage);
+        Assert.NotNull(result.Invocation);
+        Assert.Equal("spec.yaml", result.Invocation.InputPath);
+        Assert.Equal("-weird", result.Invocation.OutputPath);
+    }
 }

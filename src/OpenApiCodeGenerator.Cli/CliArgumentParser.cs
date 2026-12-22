@@ -149,6 +149,16 @@ internal static class CliArgumentParser
                         emitObsoleteAttribute = false;
                         break;
                     default:
+                        if (args[i].StartsWith('-'))
+                        {
+                            return new CliParseResult
+                            {
+                                ExitCode = 1,
+                                ErrorMessage = $"Error: Unknown option: {args[i]}",
+                                IncludeUsageHint = true,
+                            };
+                        }
+
                         if (inputPath == null)
                         {
                             inputPath = args[i];
