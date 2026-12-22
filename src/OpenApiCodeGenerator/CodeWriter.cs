@@ -24,13 +24,13 @@ internal sealed class CodeWriter
             return;
         }
 
-        _builder.Append(new string(' ', _indent * 4));
+        _builder.Append(' ', _indent * 4);
         _builder.AppendLine(text);
     }
 
     public void Append(string text)
     {
-        _builder.Append(new string(' ', _indent * 4));
+        _builder.Append(' ', _indent * 4);
         _builder.Append(text);
     }
 
