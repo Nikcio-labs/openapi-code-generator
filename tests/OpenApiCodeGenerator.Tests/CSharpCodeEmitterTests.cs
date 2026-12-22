@@ -1740,6 +1740,121 @@ public class CSharpCodeEmitterTests
     }
 
     [Fact]
+    public void Emit_AllOfWithMultipleRefsAndConflictingInlineEnums_MapsDerivedPropertyToReferencedEnum()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["A"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "first" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["first"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["B"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["status"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Enum = [(JsonNode)"open", (JsonNode)"closed"]
+                    }
+                }
+            },
+            ["C"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["status"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Enum = [(JsonNode)"on", (JsonNode)"off"]
+                    }
+                }
+            },
+            ["AB"] = new OpenApiSchema
+            {
+                AllOf =
+                [
+                    new OpenApiSchemaReference("A"),
+                    new OpenApiSchemaReference("B")
+                ]
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Equal(2, CountOccurrences(result, "public enum "));
+        Assert.Contains("public enum BStatus", result, StringComparison.Ordinal);
+        Assert.Contains("public enum CStatus", result, StringComparison.Ordinal);
+
+        string bBody = GetTypeSection(result, "public partial record B");
+        string cBody = GetTypeSection(result, "public partial record C");
+        string abBody = GetTypeSection(result, "public partial record Ab");
+
+        Assert.Contains("public BStatus? Status { get; init; }", bBody, StringComparison.Ordinal);
+        Assert.Contains("public CStatus? Status { get; init; }", cBody, StringComparison.Ordinal);
+        Assert.Contains("public BStatus? Status { get; init; }", abBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("public Status? Status { get; init; }", abBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_AllOfWithNestedRefAndInlineEnum_MapsDerivedPropertyToReferencedEnum()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["A"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["first"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["C"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["status"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Enum = [(JsonNode)"open", (JsonNode)"closed"]
+                    }
+                }
+            },
+            ["B"] = new OpenApiSchema
+            {
+                AllOf =
+                [
+                    new OpenApiSchemaReference("C")
+                ]
+            },
+            ["AB"] = new OpenApiSchema
+            {
+                AllOf =
+                [
+                    new OpenApiSchemaReference("A"),
+                    new OpenApiSchemaReference("B")
+                ]
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Equal(1, CountOccurrences(result, "public enum "));
+        Assert.Contains("public enum Status", result, StringComparison.Ordinal);
+
+        string abBody = GetTypeSection(result, "public partial record Ab");
+        Assert.Contains("public Status? Status { get; init; }", abBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Emit_MixedMatchingAndConflictingInlineEnums_HandlesCorrectly()
     {
         var schemas = new Dictionary<string, IOpenApiSchema>

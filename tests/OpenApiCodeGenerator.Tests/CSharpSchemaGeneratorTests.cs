@@ -2678,6 +2678,85 @@ public class CSharpSchemaGeneratorTests
     }
 
     [Fact]
+    public async Task Generate_FromText_AllOfWithMultipleRefsAndInlineEnumWithModelPrefix_CompilesWithWarningsAsErrors()
+    {
+        const string spec = """
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "t", "version": "1" },
+              "components": {
+                "schemas": {
+                  "A": { "type": "object", "required": ["first"], "properties": { "first": { "type": "string" } } },
+                  "B": { "type": "object", "properties": { "status": { "type": "string", "enum": ["open", "closed"] } } },
+                  "AB": { "allOf": [{ "$ref": "#/components/schemas/A" }, { "$ref": "#/components/schemas/B" }] }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels",
+            ModelPrefix = "Api"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public enum ApiStatus", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("public enum Status", generatedCode, StringComparison.Ordinal);
+
+        int abStart = generatedCode.IndexOf("public partial record ApiAb", StringComparison.Ordinal);
+        int abEnd = generatedCode.IndexOf("\npublic ", abStart + 1, StringComparison.Ordinal);
+        string abBody = abEnd >= 0 ? generatedCode[abStart..abEnd] : generatedCode[abStart..];
+
+        Assert.Contains("public partial record ApiAb : ApiA", abBody, StringComparison.Ordinal);
+        Assert.Contains("public ApiStatus? Status { get; init; }", abBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("public Status? Status", abBody, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_AllOfWithMultipleRefsAndConflictingInlineEnums_CompilesWithWarningsAsErrors()
+    {
+        const string spec = """
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "t", "version": "1" },
+              "components": {
+                "schemas": {
+                  "A": { "type": "object", "required": ["first"], "properties": { "first": { "type": "string" } } },
+                  "B": { "type": "object", "properties": { "status": { "type": "string", "enum": ["open", "closed"] } } },
+                  "C": { "type": "object", "properties": { "status": { "type": "string", "enum": ["on", "off"] } } },
+                  "AB": { "allOf": [{ "$ref": "#/components/schemas/A" }, { "$ref": "#/components/schemas/B" }] }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public enum BStatus", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public enum CStatus", generatedCode, StringComparison.Ordinal);
+
+        int abStart = generatedCode.IndexOf("public partial record Ab", StringComparison.Ordinal);
+        int abEnd = generatedCode.IndexOf("\npublic ", abStart + 1, StringComparison.Ordinal);
+        string abBody = abEnd >= 0 ? generatedCode[abStart..abEnd] : generatedCode[abStart..];
+
+        Assert.Contains("public BStatus? Status { get; init; }", abBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("public Status? Status", abBody, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
     public async Task Generate_FromText_EmptyObjectProperty_RoundTripsAsDictionary()
     {
         const string spec = """
