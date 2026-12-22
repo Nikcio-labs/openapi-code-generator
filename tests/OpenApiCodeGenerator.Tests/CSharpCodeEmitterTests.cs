@@ -796,6 +796,65 @@ public class CSharpCodeEmitterTests
 
     #endregion
 
+    #region Unicode line separators in doc comments
+
+    [Theory]
+    [InlineData("\u0085")]
+    [InlineData("\u2028")]
+    [InlineData("\u2029")]
+    public void Emit_SchemaDescriptionWithUnicodeLineSeparator_SplitsDocCommentLines(string separator)
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Thing"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Description = $"before{separator}after",
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["name"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.DoesNotContain(separator, result, StringComparison.Ordinal);
+        Assert.Contains("/// before", result, StringComparison.Ordinal);
+        Assert.Contains("/// after", result, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("\u0085")]
+    [InlineData("\u2028")]
+    [InlineData("\u2029")]
+    public void Emit_PropertyDescriptionWithUnicodeLineSeparator_SplitsDocCommentLines(string separator)
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Thing"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["name"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Description = $"before{separator}after"
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.DoesNotContain(separator, result, StringComparison.Ordinal);
+        Assert.Contains("/// before", result, StringComparison.Ordinal);
+        Assert.Contains("/// after", result, StringComparison.Ordinal);
+    }
+
+    #endregion
+
     #region Without Doc Comments
 
     [Fact]
