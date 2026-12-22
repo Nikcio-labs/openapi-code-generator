@@ -2882,5 +2882,52 @@ public class CSharpSchemaGeneratorTests
         await AssertGeneratedCodeCompilesAsync(result, implicitUsings: false);
     }
 
+    [Fact]
+    public async Task Generate_NonDeprecatedSchemaReferencingDeprecatedSchema_CompilesWithWarningsAsErrors()
+    {
+        string spec = """
+            {
+              "openapi": "3.0.3",
+              "info": { "title": "Test", "version": "1.0" },
+              "paths": {},
+              "components": {
+                "schemas": {
+                  "OldThing": {
+                    "type": "object",
+                    "deprecated": true,
+                    "properties": {
+                      "x": { "type": "string" }
+                    }
+                  },
+                  "Holder": {
+                    "type": "object",
+                    "properties": {
+                      "oldDirect": { "$ref": "#/components/schemas/OldThing" },
+                      "oldList": {
+                        "type": "array",
+                        "items": { "$ref": "#/components/schemas/OldThing" }
+                      },
+                      "oldMap": {
+                        "type": "object",
+                        "additionalProperties": { "$ref": "#/components/schemas/OldThing" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator();
+        string result = generator.GenerateFromText(spec);
+
+        Assert.Contains("[Obsolete]", result, StringComparison.Ordinal);
+        Assert.Contains("IReadOnlyList<OldThing>", result, StringComparison.Ordinal);
+        Assert.Contains("IReadOnlyDictionary<string, OldThing>", result, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(result, implicitUsings: true, treatWarningsAsErrors: true);
+        await AssertGeneratedCodeCompilesAsync(result, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
     #endregion
 }
