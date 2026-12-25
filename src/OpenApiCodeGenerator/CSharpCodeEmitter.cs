@@ -67,7 +67,7 @@ internal class CSharpCodeEmitter
             }
 
             _writer.AppendLine("#nullable enable");
-            _writer.AppendLine("#pragma warning disable CA1041, CS0612, CS0618, CS8019, CS9042");
+            _writer.AppendLine("#pragma warning disable CA1041, CA1711, CA1720, CS0612, CS0618, CS8019, CS9042");
             _writer.AppendLine();
 
             _writer.AppendLine("using System;");

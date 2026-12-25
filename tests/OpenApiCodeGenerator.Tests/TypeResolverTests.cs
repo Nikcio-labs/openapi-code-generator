@@ -84,14 +84,14 @@ public class TypeResolverTests
     #region String Formats
 
     [Theory]
-    [InlineData("date-time", "DateTimeOffset")]
-    [InlineData("date", "DateOnly")]
-    [InlineData("time", "TimeOnly")]
-    [InlineData("duration", "TimeSpan")]
-    [InlineData("uuid", "Guid")]
-    [InlineData("uri", "Uri")]
+    [InlineData("date-time", "global::System.DateTimeOffset")]
+    [InlineData("date", "global::System.DateOnly")]
+    [InlineData("time", "global::System.TimeOnly")]
+    [InlineData("duration", "global::System.TimeSpan")]
+    [InlineData("uuid", "global::System.Guid")]
+    [InlineData("uri", "global::System.Uri")]
     [InlineData("byte", "byte[]")]
-    [InlineData("binary", "Stream")]
+    [InlineData("binary", "global::System.IO.Stream")]
     public void Resolve_StringFormats_MapsCorrectly(string format, string expected)
     {
         TypeResolver resolver = CreateResolver();
@@ -156,7 +156,7 @@ public class TypeResolverTests
             Type = JsonSchemaType.Array,
             Items = new OpenApiSchema { Type = JsonSchemaType.String }
         };
-        Assert.Equal("IReadOnlyList<string>", resolver.Resolve(schema));
+        Assert.Equal("global::System.Collections.Generic.IReadOnlyList<string>", resolver.Resolve(schema));
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public class TypeResolverTests
             Type = JsonSchemaType.Array,
             Items = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" }
         };
-        Assert.Equal("IReadOnlyList<int>", resolver.Resolve(schema));
+        Assert.Equal("global::System.Collections.Generic.IReadOnlyList<int>", resolver.Resolve(schema));
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public class TypeResolverTests
             Type = JsonSchemaType.Array,
             Items = new OpenApiSchema { Type = JsonSchemaType.String }
         };
-        Assert.Equal("List<string>", resolver.Resolve(schema));
+        Assert.Equal("global::System.Collections.Generic.List<string>", resolver.Resolve(schema));
     }
 
     #endregion
@@ -196,7 +196,7 @@ public class TypeResolverTests
             Type = JsonSchemaType.Object,
             AdditionalProperties = new OpenApiSchema { Type = JsonSchemaType.String }
         };
-        Assert.Equal("IReadOnlyDictionary<string, string>", resolver.Resolve(schema));
+        Assert.Equal("global::System.Collections.Generic.IReadOnlyDictionary<string, string>", resolver.Resolve(schema));
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public class TypeResolverTests
             Type = JsonSchemaType.Object,
             AdditionalProperties = new OpenApiSchema { Type = JsonSchemaType.String }
         };
-        Assert.Equal("Dictionary<string, string>", resolver.Resolve(schema));
+        Assert.Equal("global::System.Collections.Generic.Dictionary<string, string>", resolver.Resolve(schema));
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public class TypeResolverTests
         TypeResolver resolver = CreateResolver();
         var schema = new OpenApiSchema { Type = JsonSchemaType.Object };
 
-        Assert.Equal("IReadOnlyDictionary<string, object?>", resolver.Resolve(schema));
+        Assert.Equal("global::System.Collections.Generic.IReadOnlyDictionary<string, object?>", resolver.Resolve(schema));
     }
 
     [Fact]
@@ -339,7 +339,7 @@ public class TypeResolverTests
                 ["foo"] = "FooLowercase"
             });
 
-        Assert.Equal("DateTimeOffset", resolver.Resolve(new OpenApiSchemaReference("foo")));
+        Assert.Equal("global::System.DateTimeOffset", resolver.Resolve(new OpenApiSchemaReference("foo")));
     }
 
     [Fact]
@@ -357,7 +357,7 @@ public class TypeResolverTests
         TypeResolver resolver = CreateResolver(new GeneratorOptions { InlinePrimitiveTypeAliases = true }, schemas);
         var schema = new OpenApiSchemaReference("AlertCreatedAt");
 
-        Assert.Equal("DateTimeOffset", resolver.Resolve(schema));
+        Assert.Equal("global::System.DateTimeOffset", resolver.Resolve(schema));
     }
 
     #endregion
