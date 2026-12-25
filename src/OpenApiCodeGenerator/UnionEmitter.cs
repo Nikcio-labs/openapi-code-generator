@@ -75,12 +75,12 @@ internal sealed class UnionEmitter
 
         foreach ((string discriminatorValue, string derivedType) in mapping)
         {
-            _writer.AppendLine($"[JsonDerivedType(typeof({derivedType}), \"{CSharpEscaping.EscapeStringLiteral(discriminatorValue)}\")]");
+            _writer.AppendLine($"[{FrameworkTypeNames.JsonDerivedType}(typeof({derivedType}), \"{CSharpEscaping.EscapeStringLiteral(discriminatorValue)}\")]");
         }
 
         if (mapping.Count > 0)
         {
-            _writer.AppendLine($"[JsonPolymorphic(TypeDiscriminatorPropertyName = \"{CSharpEscaping.EscapeStringLiteral(discriminator.PropertyName!)}\")]");
+            _writer.AppendLine($"[{FrameworkTypeNames.JsonPolymorphic}(TypeDiscriminatorPropertyName = \"{CSharpEscaping.EscapeStringLiteral(discriminator.PropertyName!)}\")]");
             _writer.AppendLine($"public abstract partial record {typeName};");
         }
         else
@@ -116,7 +116,7 @@ internal sealed class UnionEmitter
 
                 derivedVariants.Add(variant);
                 string derivedName = _typeResolver.Resolve(variant);
-                _writer.AppendLine($"[JsonDerivedType(typeof({derivedName}), \"{CSharpEscaping.EscapeStringLiteral(variant.Reference.Id!)}\")]");
+                _writer.AppendLine($"[{FrameworkTypeNames.JsonDerivedType}(typeof({derivedName}), \"{CSharpEscaping.EscapeStringLiteral(variant.Reference.Id!)}\")]");
             }
         }
 

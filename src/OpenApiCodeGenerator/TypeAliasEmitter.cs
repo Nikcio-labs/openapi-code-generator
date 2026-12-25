@@ -40,7 +40,7 @@ internal sealed class TypeAliasEmitter
                 ? $"{GeneratedIdentifiers.BinaryStreamTypeAliasJsonConverter}<{typeName}, {resolvedType}>"
                 : $"{GeneratedIdentifiers.TypeAliasJsonConverter}<{typeName}, {resolvedType}>";
 
-            _writer.AppendLine($"[JsonConverter(typeof({converterType}))]");
+            _writer.AppendLine($"[{FrameworkTypeNames.JsonConverter}(typeof({converterType}))]");
         }
 
         _writer.AppendBlock(
