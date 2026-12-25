@@ -418,6 +418,39 @@ public class TypeResolverTests
     }
 
     [Fact]
+    public void IsDurationPropertyType_DurationStringAlias_ReturnsTrue()
+    {
+        TypeResolver resolver = CreateResolver();
+        var schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "duration" };
+
+        Assert.True(resolver.IsDurationPropertyType(schema));
+        Assert.False(resolver.IsBinaryStreamPropertyType(schema));
+        Assert.False(resolver.UsesGenericTypeAliasJsonConverter(schema));
+    }
+
+    [Fact]
+    public void IsDurationPropertyType_ArrayOfDurations_ReturnsFalse()
+    {
+        TypeResolver resolver = CreateResolver();
+        var schema = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Array,
+            Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "duration" }
+        };
+
+        Assert.False(resolver.IsDurationPropertyType(schema));
+    }
+
+    [Fact]
+    public void IsDurationPropertyType_NullableDuration_ReturnsTrue()
+    {
+        TypeResolver resolver = CreateResolver();
+        var schema = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = "duration" };
+
+        Assert.True(resolver.IsDurationPropertyType(schema));
+    }
+
+    [Fact]
     public void IsTypeAlias_ObjectWithProperties_ReturnsFalse()
     {
         var schema = new OpenApiSchema

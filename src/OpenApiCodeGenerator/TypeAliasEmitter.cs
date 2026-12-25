@@ -38,7 +38,9 @@ internal sealed class TypeAliasEmitter
         {
             string converterType = _typeResolver.IsBinaryStreamPropertyType(schema)
                 ? $"{GeneratedIdentifiers.BinaryStreamTypeAliasJsonConverter}<{typeName}, {resolvedType}>"
-                : $"{GeneratedIdentifiers.TypeAliasJsonConverter}<{typeName}, {resolvedType}>";
+                : _typeResolver.IsDurationPropertyType(schema)
+                    ? $"{GeneratedIdentifiers.DurationTypeAliasJsonConverter}<{typeName}, {resolvedType}>"
+                    : $"{GeneratedIdentifiers.TypeAliasJsonConverter}<{typeName}, {resolvedType}>";
 
             _writer.AppendLine($"[{FrameworkTypeNames.JsonConverter}(typeof({converterType}))]");
         }

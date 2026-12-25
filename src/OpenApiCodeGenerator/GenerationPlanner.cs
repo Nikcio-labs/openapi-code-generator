@@ -33,6 +33,8 @@ internal static class GenerationPlanner
             EmitGenericTypeAliasConverters = flags.EmitGenericTypeAliasConverters,
             EmitBinaryStreamTypeAliasConverters = flags.EmitBinaryStreamTypeAliasConverters,
             EmitBinaryStreamJsonConverter = flags.EmitBinaryStreamJsonConverter,
+            EmitDurationTypeAliasConverters = flags.EmitDurationTypeAliasConverters,
+            EmitDurationJsonConverter = flags.EmitDurationJsonConverter,
             EmitValidationAttributes = flags.EmitValidationAttributes,
         };
     }
@@ -69,7 +71,9 @@ internal static class GenerationPlanner
     {
         bool hasTypeAliasConverter = false;
         bool hasBinaryTypeAliasConverter = false;
+        bool hasDurationTypeAliasConverter = false;
         bool hasBinaryStreamProperty = false;
+        bool hasDurationProperty = false;
         bool hasValidationConstraints = false;
 
         foreach ((string schemaName, IOpenApiSchema schema) in allSchemas)
@@ -85,9 +89,14 @@ internal static class GenerationPlanner
                 {
                     hasBinaryTypeAliasConverter = true;
                 }
+
+                if (!hasDurationTypeAliasConverter && SchemaClassifier.IsTypeAlias(schema) && typeResolver.IsDurationPropertyType(schema))
+                {
+                    hasDurationTypeAliasConverter = true;
+                }
             }
 
-            if (hasBinaryStreamProperty && (!options.EmitValidationAttributes || hasValidationConstraints))
+            if (hasBinaryStreamProperty && hasDurationProperty && (!options.EmitValidationAttributes || hasValidationConstraints))
             {
                 continue;
             }
@@ -97,6 +106,11 @@ internal static class GenerationPlanner
                 if (!hasBinaryStreamProperty && typeResolver.IsBinaryStreamPropertyType(propertySchema))
                 {
                     hasBinaryStreamProperty = true;
+                }
+
+                if (!hasDurationProperty && typeResolver.IsDurationPropertyType(propertySchema))
+                {
+                    hasDurationProperty = true;
                 }
 
                 if (options.EmitValidationAttributes && !hasValidationConstraints)
@@ -110,7 +124,7 @@ internal static class GenerationPlanner
                     }
                 }
 
-                if (hasBinaryStreamProperty && (!options.EmitValidationAttributes || hasValidationConstraints))
+                if (hasBinaryStreamProperty && hasDurationProperty && (!options.EmitValidationAttributes || hasValidationConstraints))
                 {
                     break;
                 }
@@ -122,6 +136,8 @@ internal static class GenerationPlanner
             EmitGenericTypeAliasConverters = hasTypeAliasConverter,
             EmitBinaryStreamTypeAliasConverters = hasBinaryTypeAliasConverter,
             EmitBinaryStreamJsonConverter = hasBinaryStreamProperty || hasBinaryTypeAliasConverter,
+            EmitDurationTypeAliasConverters = hasDurationTypeAliasConverter,
+            EmitDurationJsonConverter = hasDurationProperty || hasDurationTypeAliasConverter,
             EmitValidationAttributes = hasValidationConstraints,
         };
     }
@@ -133,6 +149,10 @@ internal static class GenerationPlanner
         public required bool EmitBinaryStreamTypeAliasConverters { get; init; }
 
         public required bool EmitBinaryStreamJsonConverter { get; init; }
+
+        public required bool EmitDurationTypeAliasConverters { get; init; }
+
+        public required bool EmitDurationJsonConverter { get; init; }
 
         public required bool EmitValidationAttributes { get; init; }
     }
