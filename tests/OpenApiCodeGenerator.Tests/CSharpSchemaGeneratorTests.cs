@@ -1527,6 +1527,221 @@ public class CSharpSchemaGeneratorTests
     }
 
     [Fact]
+    public async Task Generate_FromText_InlinePrimitiveTypeAliases_AnyOfPrimitiveAliases_CompilesWithWarningsAsErrors()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Alias": { "type": "string" },
+                                    "Other": { "type": "integer" },
+                                    "U": {
+                                        "anyOf": [
+                                            { "$ref": "#/components/schemas/Alias" },
+                                            { "$ref": "#/components/schemas/Other" }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels",
+            InlinePrimitiveTypeAliases = true
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.DoesNotContain("record struct Alias", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("record struct Other", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("typeof(Alias)", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("typeof(Other)", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public partial record U;", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_InlinePrimitiveTypeAliases_OneOfAndDiscriminatedUnions_CompileWithWarningsAsErrors()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Alias": { "type": "string" },
+                                    "Other": { "type": "integer" },
+                                    "Named": {
+                                        "type": "object",
+                                        "required": ["kind"],
+                                        "properties": {
+                                            "kind": { "type": "string" },
+                                            "name": { "type": "string" }
+                                        }
+                                    },
+                                    "OneOfMixed": {
+                                        "oneOf": [
+                                            { "$ref": "#/components/schemas/Alias" },
+                                            { "$ref": "#/components/schemas/Named" }
+                                        ]
+                                    },
+                                    "OneOfAllInlined": {
+                                        "oneOf": [
+                                            { "$ref": "#/components/schemas/Alias" },
+                                            { "$ref": "#/components/schemas/Other" }
+                                        ]
+                                    },
+                                    "Discriminated": {
+                                        "oneOf": [
+                                            { "$ref": "#/components/schemas/Alias" },
+                                            { "$ref": "#/components/schemas/Named" }
+                                        ],
+                                        "discriminator": {
+                                            "propertyName": "kind"
+                                        }
+                                    },
+                                    "DiscriminatedMapped": {
+                                        "oneOf": [
+                                            { "$ref": "#/components/schemas/Alias" },
+                                            { "$ref": "#/components/schemas/Named" }
+                                        ],
+                                        "discriminator": {
+                                            "propertyName": "kind",
+                                            "mapping": {
+                                                "alias": "#/components/schemas/Alias",
+                                                "named": "#/components/schemas/Named"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels",
+            InlinePrimitiveTypeAliases = true
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.DoesNotContain("record struct Alias", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("record struct Other", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("typeof(Alias)", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("typeof(Other)", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public abstract partial record OneOfMixed;", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Named), \"Named\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public partial record OneOfAllInlined;", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public abstract partial record Discriminated;", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public abstract partial record DiscriminatedMapped;", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Named), \"named\")]", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Generate_FromText_AllOfPrimitiveAlias_DoesNotInheritAndCompilesWithWarningsAsErrors(bool inlinePrimitiveTypeAliases)
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Name": { "type": "string" },
+                                    "Person": {
+                                        "allOf": [
+                                            { "$ref": "#/components/schemas/Name" },
+                                            {
+                                                "type": "object",
+                                                "properties": {
+                                                    "age": { "type": "integer" }
+                                                }
+                                            }
+                                        ]
+                                    },
+                                    "SingleAlias": {
+                                        "allOf": [
+                                            { "$ref": "#/components/schemas/Name" }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels",
+            InlinePrimitiveTypeAliases = inlinePrimitiveTypeAliases
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.DoesNotContain("public partial record Person : Name", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("public partial record SingleAlias : Name", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public partial record Person", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public int? Age { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public partial record SingleAlias", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_InlinePrimitiveTypeAliases_ListNamedAliasAllOf_DoesNotReferenceBclGenericAndCompilesWithWarningsAsErrors()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "List": { "type": "string" },
+                                    "Container": {
+                                        "allOf": [
+                                            { "$ref": "#/components/schemas/List" },
+                                            {
+                                                "type": "object",
+                                                "properties": {
+                                                    "name": { "type": "string" }
+                                                }
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels",
+            InlinePrimitiveTypeAliases = true
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.DoesNotContain("record struct List", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("public partial record Container : List", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public partial record Container", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public string? Name { get; init; }", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
     public void Generate_ComprehensiveApi_ProducesValidCSharpStructure()
     {
         var generator = new CSharpSchemaGenerator(new GeneratorOptions
