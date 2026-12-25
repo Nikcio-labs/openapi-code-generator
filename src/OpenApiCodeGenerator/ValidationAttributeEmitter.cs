@@ -25,6 +25,17 @@ internal sealed class ValidationAttributeEmitter
 
     private static readonly string[] _collectionTypePrefixes =
     [
+        FrameworkTypeNames.List + "<",
+        FrameworkTypeNames.IReadOnlyList + "<",
+        FrameworkTypeNames.Dictionary + "<",
+        FrameworkTypeNames.IReadOnlyDictionary + "<",
+        "global::System.Collections.Generic.ICollection<",
+        "global::System.Collections.Generic.IReadOnlyCollection<",
+        "global::System.Collections.Generic.IEnumerable<",
+        "global::System.Collections.Generic.IDictionary<",
+        "global::System.Collections.Generic.HashSet<",
+        "global::System.Collections.Generic.ISet<",
+        "global::System.Collections.Generic.IReadOnlySet<",
         "List<",
         "IReadOnlyList<",
         "ICollection<",
@@ -95,21 +106,21 @@ internal sealed class ValidationAttributeEmitter
         {
             if (minLength.HasValue && maxLength.HasValue)
             {
-                _writer.AppendLine($"[StringLength({maxLength.Value}, MinimumLength = {minLength.Value})]");
+                _writer.AppendLine($"[{FrameworkTypeNames.StringLength}({maxLength.Value}, MinimumLength = {minLength.Value})]");
             }
             else if (maxLength.HasValue)
             {
-                _writer.AppendLine($"[StringLength({maxLength.Value})]");
+                _writer.AppendLine($"[{FrameworkTypeNames.StringLength}({maxLength.Value})]");
             }
             else
             {
-                _writer.AppendLine($"[MinLength({minLength!.Value})]");
+                _writer.AppendLine($"[{FrameworkTypeNames.MinLength}({minLength!.Value})]");
             }
         }
 
         if (!string.IsNullOrEmpty(schema.Pattern))
         {
-            _writer.AppendLine($"[RegularExpression(\"{CSharpEscaping.EscapeStringLiteral(schema.Pattern)}\")]");
+            _writer.AppendLine($"[{FrameworkTypeNames.RegularExpression}(\"{CSharpEscaping.EscapeStringLiteral(schema.Pattern)}\")]");
         }
     }
 
@@ -117,12 +128,12 @@ internal sealed class ValidationAttributeEmitter
     {
         if (schema.MinItems.HasValue)
         {
-            _writer.AppendLine($"[MinLength({schema.MinItems.Value})]");
+            _writer.AppendLine($"[{FrameworkTypeNames.MinLength}({schema.MinItems.Value})]");
         }
 
         if (schema.MaxItems.HasValue)
         {
-            _writer.AppendLine($"[MaxLength({schema.MaxItems.Value})]");
+            _writer.AppendLine($"[{FrameworkTypeNames.MaxLength}({schema.MaxItems.Value})]");
         }
     }
 
@@ -257,7 +268,7 @@ internal sealed class ValidationAttributeEmitter
         {
             string min = string.IsNullOrEmpty(schema.Minimum) ? "double.MinValue" : FormatNumberLiteral(schema.Minimum);
             string max = string.IsNullOrEmpty(schema.Maximum) ? "double.MaxValue" : FormatNumberLiteral(schema.Maximum);
-            _writer.AppendLine($"[Range({min}, {max})]");
+            _writer.AppendLine($"[{FrameworkTypeNames.Range}({min}, {max})]");
             return;
         }
 
@@ -272,7 +283,7 @@ internal sealed class ValidationAttributeEmitter
 
     private void EmitStringRange(string typeName, string min, string max)
     {
-        _writer.AppendLine($"[Range(typeof({typeName}), \"{CSharpEscaping.EscapeStringLiteral(min)}\", \"{CSharpEscaping.EscapeStringLiteral(max)}\")]");
+        _writer.AppendLine($"[{FrameworkTypeNames.Range}(typeof({typeName}), \"{CSharpEscaping.EscapeStringLiteral(min)}\", \"{CSharpEscaping.EscapeStringLiteral(max)}\")]");
     }
 
     private static string FormatIntegerBound(string value, decimal minValue, decimal maxValue, bool isLowerBound)
