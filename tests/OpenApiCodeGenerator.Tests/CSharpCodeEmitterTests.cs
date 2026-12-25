@@ -549,6 +549,50 @@ public class CSharpCodeEmitterTests
         Assert.Contains("public bool? Declawed { get; init; }", result, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Emit_AllOfReferencingTypeAliasOrEnum_DoesNotEmitInheritance()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Id"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "uuid"
+            },
+            ["ConstrainedId"] = new OpenApiSchema
+            {
+                AllOf =
+                [
+                    new OpenApiSchemaReference("Id"),
+                    new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        MinLength = 5
+                    }
+                ]
+            },
+            ["Status"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Enum = [JsonValue.Create("a"), JsonValue.Create("b")]
+            },
+            ["StatusAlias"] = new OpenApiSchema
+            {
+                AllOf =
+                [
+                    new OpenApiSchemaReference("Status")
+                ]
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.DoesNotContain("ConstrainedId : Id", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("StatusAlias : Status", result, StringComparison.Ordinal);
+        Assert.Contains("public readonly partial record struct ConstrainedId(Guid Value)", result, StringComparison.Ordinal);
+        Assert.Contains("public readonly partial record struct StatusAlias(Status Value)", result, StringComparison.Ordinal);
+    }
+
     #endregion
 
     #region Union Types (oneOf)

@@ -569,6 +569,180 @@ public class CSharpSchemaGeneratorTests
     }
 
     [Fact]
+    public async Task Generate_FromText_AllOfReferencingPrimitiveTypeAliasOrEnum_CompilesWithWarningsAsErrors()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Id": { "type": "string", "format": "uuid" },
+                                    "ConstrainedId": {
+                                        "allOf": [
+                                            { "$ref": "#/components/schemas/Id" },
+                                            { "type": "string", "minLength": 5 }
+                                        ]
+                                    },
+                                    "Status": { "type": "string", "enum": ["a", "b"] },
+                                    "StatusAlias": { "allOf": [{ "$ref": "#/components/schemas/Status" }] }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.DoesNotContain("ConstrainedId : Id", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("StatusAlias : Status", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public readonly partial record struct ConstrainedId(Guid Value)", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public readonly partial record struct StatusAlias(Status Value)", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_AllOfReferencingPrimitiveTypeAliasOrEnum_WithInlinePrimitiveTypeAliases_CompilesWithWarningsAsErrors()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Id": { "type": "string", "format": "uuid" },
+                                    "ConstrainedId": {
+                                        "allOf": [
+                                            { "$ref": "#/components/schemas/Id" },
+                                            { "type": "string", "minLength": 5 }
+                                        ]
+                                    },
+                                    "Status": { "type": "string", "enum": ["a", "b"] },
+                                    "StatusAlias": { "allOf": [{ "$ref": "#/components/schemas/Status" }] }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels",
+            InlinePrimitiveTypeAliases = true
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.DoesNotContain("ConstrainedId : Id", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("StatusAlias : Status", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("record struct Id", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("record struct ConstrainedId", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("record struct StatusAlias", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_AllOfPrimitiveAliasAndEnumReferences_WithInlinePrimitiveTypeAliases_ResolvesUnderlyingTypes()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Id": { "type": "string", "format": "uuid" },
+                                    "ConstrainedId": {
+                                        "allOf": [
+                                            { "$ref": "#/components/schemas/Id" },
+                                            { "type": "string", "minLength": 5 }
+                                        ]
+                                    },
+                                    "Status": { "type": "string", "enum": ["a", "b"] },
+                                    "StatusAlias": { "allOf": [{ "$ref": "#/components/schemas/Status" }] },
+                                    "Holder": {
+                                        "type": "object",
+                                        "required": ["id", "status"],
+                                        "properties": {
+                                            "id": { "$ref": "#/components/schemas/ConstrainedId" },
+                                            "status": { "$ref": "#/components/schemas/StatusAlias" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels",
+            InlinePrimitiveTypeAliases = true
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public required Guid Id { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public required Status Status { get; init; }", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_AllOfReferencingPrimitiveTypeAliasOrEnum_RoundTripsWithSystemTextJsonDefaults()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Id": { "type": "string", "format": "uuid" },
+                                    "ConstrainedId": {
+                                        "allOf": [
+                                            { "$ref": "#/components/schemas/Id" },
+                                            { "type": "string", "minLength": 5 }
+                                        ]
+                                    },
+                                    "Status": { "type": "string", "enum": ["a", "b"] },
+                                    "StatusAlias": { "allOf": [{ "$ref": "#/components/schemas/Status" }] }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+                using System.Text.Json;
+                using GeneratedModels;
+
+                ConstrainedId constrainedId = JsonSerializer.Deserialize<ConstrainedId>("\"123e4567-e89b-12d3-a456-426614174000\"");
+                StatusAlias statusAlias = JsonSerializer.Deserialize<StatusAlias>("\"a\"");
+                Console.WriteLine(constrainedId.Value);
+                Console.WriteLine(statusAlias.Value);
+                Console.WriteLine(JsonSerializer.Serialize(constrainedId));
+                Console.WriteLine(JsonSerializer.Serialize(statusAlias));
+                """);
+
+        Assert.Equal("123e4567-e89b-12d3-a456-426614174000", lines[^4]);
+        Assert.Equal("A", lines[^3]);
+        Assert.Equal("\"123e4567-e89b-12d3-a456-426614174000\"", lines[^2]);
+        Assert.Equal("\"a\"", lines[^1]);
+    }
+
+    [Fact]
     public async Task Generate_FromText_StringTypeAlias_RootNull_RoundTripsWithSystemTextJsonDefaults()
     {
         const string spec = """

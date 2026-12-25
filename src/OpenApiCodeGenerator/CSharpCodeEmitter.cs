@@ -133,11 +133,11 @@ internal class CSharpCodeEmitter
             {
                 _enums.Emit(schema, typeName);
             }
-            else if (SchemaClassifier.ShouldEmitAsRecord(schema))
+            else if (SchemaClassifier.ShouldEmitAsRecord(schema, _plan.Schemas))
             {
                 _records.Emit(schemaName, schema, typeName);
             }
-            else if (SchemaClassifier.IsTypeAlias(schema))
+            else if (SchemaClassifier.IsTypeAlias(schema, _plan.Schemas))
             {
                 if (!_plan.Options.InlinePrimitiveTypeAliases)
                 {
