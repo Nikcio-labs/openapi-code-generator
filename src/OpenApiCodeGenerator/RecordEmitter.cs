@@ -7,6 +7,16 @@ namespace OpenApiCodeGenerator;
 /// </summary>
 internal sealed class RecordEmitter
 {
+    private static readonly HashSet<string> _reservedRecordMemberNames = new(StringComparer.Ordinal)
+    {
+        "EqualityContract",
+        "PrintMembers",
+        "ToString",
+        "GetHashCode",
+        "Equals",
+        "Clone",
+    };
+
     private readonly GeneratorOptions _options;
     private readonly CodeWriter _writer;
     private readonly TypeResolver _typeResolver;
@@ -73,6 +83,14 @@ internal sealed class RecordEmitter
                 ? [.. baseProperties.Keys]
                 : [];
             List<(string PropertyName, IOpenApiSchema PropertySchema, bool IsRequired, bool IsNew, string EnumSchemaName)> propertyEntries = [];
+            IOpenApiSchema? additionalProperties = SchemaInspector.ResolveAdditionalProperties(schema);
+            bool emitsExtensionData = additionalProperties is not null &&
+                (properties.Count > 0 || baseType != null);
+            HashSet<string> reservedNames = new(_reservedRecordMemberNames, StringComparer.Ordinal);
+            if (emitsExtensionData)
+            {
+                reservedNames.Add("AdditionalProperties");
+            }
 
             foreach ((string propertyName, IOpenApiSchema propertySchema) in properties)
             {
@@ -120,9 +138,10 @@ internal sealed class RecordEmitter
                 propertyEntries
                     .Where(entry => !basePropertyNames.Contains(entry.PropertyName))
                     .Select(entry => entry.PropertyName),
-                typeName);
+                typeName,
+                reservedNames);
             Dictionary<string, string> basePropertyNameMap = baseProperties != null && baseType != null
-                ? NameCollisionResolver.ResolvePropertyNames(baseProperties.Keys, baseType)
+                ? NameCollisionResolver.ResolvePropertyNames(baseProperties.Keys, baseType, reservedNames)
                 : [];
 
             foreach ((string propertyName, IOpenApiSchema propertySchema, bool isRequired, bool isNew, string enumSchemaName) in propertyEntries)
@@ -139,8 +158,7 @@ internal sealed class RecordEmitter
                     csharpPropertyName);
             }
 
-            if (SchemaInspector.ResolveAdditionalProperties(schema) is { } additionalProperties &&
-                (properties.Count > 0 || baseType != null))
+            if (emitsExtensionData && additionalProperties is not null)
             {
                 string valueType = _typeResolver.Resolve(additionalProperties);
                 string dictionaryType = _options.UseImmutableDictionaries ? FrameworkTypeNames.IReadOnlyDictionary : FrameworkTypeNames.Dictionary;
