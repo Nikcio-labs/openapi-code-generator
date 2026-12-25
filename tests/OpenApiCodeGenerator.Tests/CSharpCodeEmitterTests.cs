@@ -2940,6 +2940,163 @@ public class CSharpCodeEmitterTests
     }
 
     [Fact]
+    public void Emit_DefaultEnumValue_CollidingMemberNames_EmitsDeduplicatedMember()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Config"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["mode"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Enum =
+                        [
+                            (JsonNode)"a-b",
+                            (JsonNode)"a_b"
+                        ],
+                        Default = JsonValue.Create("a_b")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public Mode? Mode { get; init; } = TestModels.Mode.AB2;", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public Mode? Mode { get; init; } = TestModels.Mode.AB;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultEnumValue_CollidingMemberNames_ControlValue_EmitsBaseMember()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Config"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["mode"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Enum =
+                        [
+                            (JsonNode)"a-b",
+                            (JsonNode)"a_b"
+                        ],
+                        Default = JsonValue.Create("a-b")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public Mode? Mode { get; init; } = TestModels.Mode.AB;", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public Mode? Mode { get; init; } = TestModels.Mode.AB2;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultEnumValue_DuplicateRawEnumValue_ResolvesFirstMember()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Config"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["mode"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Enum =
+                        [
+                            (JsonNode)"a-b",
+                            (JsonNode)"a_b",
+                            (JsonNode)"a_b"
+                        ],
+                        Default = JsonValue.Create("a_b")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("AB2", result, StringComparison.Ordinal);
+        Assert.Contains("AB3", result, StringComparison.Ordinal);
+        Assert.Contains("public Mode? Mode { get; init; } = TestModels.Mode.AB2;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultEnumValue_TopLevelEnumCollision_RefDefault_EmitsDeduplicatedMember()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Mode"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Enum =
+                [
+                    (JsonNode)"a-b",
+                    (JsonNode)"a_b"
+                ]
+            },
+            ["Config"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["mode"] = new OpenApiSchemaReference("Mode")
+                    {
+                        Default = JsonValue.Create("a_b")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public Mode Mode { get; init; } = TestModels.Mode.AB2;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultEnumValue_TopLevelEnumCollision_AllOfDefault_EmitsDeduplicatedMember()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Mode"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Enum =
+                [
+                    (JsonNode)"a-b",
+                    (JsonNode)"a_b"
+                ]
+            },
+            ["Config"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["mode"] = new OpenApiSchema
+                    {
+                        AllOf = [new OpenApiSchemaReference("Mode")],
+                        Default = JsonValue.Create("a_b")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public Mode Mode { get; init; } = TestModels.Mode.AB2;", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Emit_DefaultEmptyArray_EmitsEmptyCollection()
     {
         var schemas = new Dictionary<string, IOpenApiSchema>
