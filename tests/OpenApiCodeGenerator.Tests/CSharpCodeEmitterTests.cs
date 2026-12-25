@@ -1305,6 +1305,249 @@ public class CSharpCodeEmitterTests
         Assert.Contains("public readonly partial record struct MyTypeCamelCase(string Value) : IOpenApiGeneratedTypeAlias<MyTypeCamelCase, string>", result, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Emit_ReferenceToCollisionDifferentiatedSchema_ResolvesToDifferentiatedTypeName()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["foo"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["a"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["Foo"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["b"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["Holder"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["target"] = new OpenApiSchemaReference("foo")
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public partial record FooLowercase", result, StringComparison.Ordinal);
+        Assert.Contains("public string? A { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record Foo", result, StringComparison.Ordinal);
+        Assert.Contains("public string? B { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public FooLowercase? Target { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public Foo? Target { get; init; }", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_AllOfDerivedFromCollisionDifferentiatedSchema_UsesDifferentiatedBaseType()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["foo"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["a"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["Foo"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["b"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["Derived"] = new OpenApiSchema
+            {
+                AllOf =
+                [
+                    new OpenApiSchemaReference("foo"),
+                    new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Object,
+                        Properties = new Dictionary<string, IOpenApiSchema>
+                        {
+                            ["extra"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                        }
+                    }
+                ]
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public partial record Derived : FooLowercase", result, StringComparison.Ordinal);
+        Assert.Contains("public string? Extra { get; init; }", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DiscriminatedUnionWithMappingReferencingCollisionDifferentiatedSchema_UsesDifferentiatedTypeNames()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["foo"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["a"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["Foo"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["b"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["Shape"] = new OpenApiSchema
+            {
+                OneOf =
+                [
+                    new OpenApiSchemaReference("foo"),
+                    new OpenApiSchemaReference("Foo")
+                ],
+                Discriminator = new OpenApiDiscriminator
+                {
+                    PropertyName = "kind",
+                    Mapping = new Dictionary<string, OpenApiSchemaReference>
+                    {
+                        ["lower"] = new OpenApiSchemaReference("foo"),
+                        ["upper"] = new OpenApiSchemaReference("Foo")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(FooLowercase), \"lower\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Foo), \"upper\")]", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DiscriminatedUnionWithoutMappingReferencingCollisionDifferentiatedSchema_UsesDifferentiatedTypeNames()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["foo"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["a"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["Foo"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["b"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["Shape"] = new OpenApiSchema
+            {
+                OneOf =
+                [
+                    new OpenApiSchemaReference("foo"),
+                    new OpenApiSchemaReference("Foo")
+                ],
+                Discriminator = new OpenApiDiscriminator
+                {
+                    PropertyName = "kind"
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(FooLowercase), \"foo\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Foo), \"Foo\")]", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_SimpleUnionReferencingCollisionDifferentiatedSchema_UsesDifferentiatedTypeNames()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["foo"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["a"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["Foo"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["b"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            },
+            ["Choice"] = new OpenApiSchema
+            {
+                OneOf =
+                [
+                    new OpenApiSchemaReference("foo"),
+                    new OpenApiSchemaReference("Foo")
+                ]
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("Union of: FooLowercase | Foo", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(FooLowercase), \"foo\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Foo), \"Foo\")]", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultValueReferencingCollisionDifferentiatedEnum_UsesDifferentiatedEnumMember()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["foo"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Enum = [(JsonNode)"a"]
+            },
+            ["Foo"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Enum = [(JsonNode)"b"]
+            },
+            ["Holder"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["target"] = new OpenApiSchemaReference("foo")
+                    {
+                        Default = JsonValue.Create("a")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public FooLowercase Target { get; init; } = TestModels.FooLowercase.A;", result, StringComparison.Ordinal);
+    }
+
     #endregion
 
     #region additionalProperties alongside regular properties

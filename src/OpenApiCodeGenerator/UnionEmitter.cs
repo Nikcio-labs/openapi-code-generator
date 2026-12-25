@@ -9,12 +9,18 @@ internal sealed class UnionEmitter
 {
     private readonly GeneratorOptions _options;
     private readonly CodeWriter _writer;
+    private readonly IReadOnlyDictionary<string, string> _typeNames;
     private readonly DocCommentEmitter _docComments;
 
-    public UnionEmitter(GeneratorOptions options, CodeWriter writer, DocCommentEmitter docComments)
+    public UnionEmitter(
+        GeneratorOptions options,
+        CodeWriter writer,
+        IReadOnlyDictionary<string, string> typeNames,
+        DocCommentEmitter docComments)
     {
         _options = options;
         _writer = writer;
+        _typeNames = typeNames;
         _docComments = docComments;
     }
 
@@ -50,7 +56,7 @@ internal sealed class UnionEmitter
                     continue;
                 }
 
-                mapping[key] = NameHelper.ToTypeName(mappedId, _options.ModelPrefix);
+                mapping[key] = ResolveTypeName(mappedId);
             }
         }
         else
@@ -65,7 +71,7 @@ internal sealed class UnionEmitter
                         continue;
                     }
 
-                    mapping[name] = NameHelper.ToTypeName(name, _options.ModelPrefix);
+                    mapping[name] = ResolveTypeName(name);
                 }
             }
         }
@@ -85,7 +91,7 @@ internal sealed class UnionEmitter
         List<IOpenApiSchema> nonNullVariants = [.. variants.Where(variant => !SchemaClassifier.IsNullSchema(variant))];
         List<string> variantNames = [.. nonNullVariants
             .OfType<OpenApiSchemaReference>()
-            .Select(variant => NameHelper.ToTypeName(variant.Reference.Id, _options.ModelPrefix))];
+            .Select(variant => ResolveTypeName(variant.Reference.Id))];
 
         if (variantNames.Count > 0)
         {
@@ -98,12 +104,22 @@ internal sealed class UnionEmitter
         {
             foreach (OpenApiSchemaReference variant in nonNullVariants.OfType<OpenApiSchemaReference>())
             {
-                string derivedName = NameHelper.ToTypeName(variant.Reference.Id, _options.ModelPrefix);
+                string derivedName = ResolveTypeName(variant.Reference.Id);
                 _writer.AppendLine($"[{FrameworkTypeNames.JsonDerivedType}(typeof({derivedName}), \"{CSharpEscaping.EscapeStringLiteral(variant.Reference.Id!)}\")]");
             }
         }
 
         _writer.AppendLine($"public abstract partial record {typeName};");
         _writer.AppendLine();
+    }
+
+    private string ResolveTypeName(string? referenceId)
+    {
+        if (referenceId != null && _typeNames.TryGetValue(referenceId, out string? resolvedTypeName))
+        {
+            return resolvedTypeName;
+        }
+
+        return NameHelper.ToTypeName(referenceId, _options.ModelPrefix);
     }
 }

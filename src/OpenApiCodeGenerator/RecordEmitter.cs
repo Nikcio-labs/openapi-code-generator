@@ -11,6 +11,7 @@ internal sealed class RecordEmitter
     private readonly CodeWriter _writer;
     private readonly TypeResolver _typeResolver;
     private readonly IReadOnlyDictionary<string, IOpenApiSchema> _allSchemas;
+    private readonly IReadOnlyDictionary<string, string> _typeNames;
     private readonly IReadOnlySet<IOpenApiSchema> _knownSchemas;
     private readonly IReadOnlyDictionary<(string SchemaName, string PropertyName), string> _inlineEnumMap;
     private readonly DocCommentEmitter _docComments;
@@ -22,6 +23,7 @@ internal sealed class RecordEmitter
         CodeWriter writer,
         TypeResolver typeResolver,
         IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
+        IReadOnlyDictionary<string, string> typeNames,
         IReadOnlySet<IOpenApiSchema> knownSchemas,
         IReadOnlyDictionary<(string SchemaName, string PropertyName), string> inlineEnumMap,
         DocCommentEmitter docComments,
@@ -32,6 +34,7 @@ internal sealed class RecordEmitter
         _writer = writer;
         _typeResolver = typeResolver;
         _allSchemas = allSchemas;
+        _typeNames = typeNames;
         _knownSchemas = knownSchemas;
         _inlineEnumMap = inlineEnumMap;
         _docComments = docComments;
@@ -54,7 +57,7 @@ internal sealed class RecordEmitter
             if (refSchema?.Reference?.Id != null)
             {
                 baseSchemaName = refSchema.Reference.Id;
-                baseType = NameHelper.ToTypeName(baseSchemaName, _options.ModelPrefix);
+                baseType = ResolveTypeName(baseSchemaName);
                 baseProperties = SchemaInspector.CollectBaseProperties(refSchema, _allSchemas);
                 baseRequiredProperties = SchemaInspector.CollectBaseRequired(refSchema, _allSchemas);
             }
@@ -150,6 +153,16 @@ internal sealed class RecordEmitter
             }
         });
         _writer.AppendLine();
+    }
+
+    private string ResolveTypeName(string? referenceId)
+    {
+        if (referenceId != null && _typeNames.TryGetValue(referenceId, out string? resolvedTypeName))
+        {
+            return resolvedTypeName;
+        }
+
+        return NameHelper.ToTypeName(referenceId, _options.ModelPrefix);
     }
 
     private void EmitProperty(

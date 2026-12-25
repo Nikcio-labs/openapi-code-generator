@@ -10,9 +10,10 @@ internal class TypeResolver
     private readonly GeneratorOptions _options;
     private readonly IReadOnlyDictionary<string, IOpenApiSchema> _allSchemas;
     private readonly IReadOnlyDictionary<IOpenApiSchema, string> _inlineObjectTypes;
+    private readonly IReadOnlyDictionary<string, string> _typeNames;
 
     public TypeResolver(GeneratorOptions options, IReadOnlyDictionary<string, IOpenApiSchema> allSchemas)
-        : this(options, allSchemas, null)
+        : this(options, allSchemas, null, null)
     {
     }
 
@@ -20,11 +21,21 @@ internal class TypeResolver
         GeneratorOptions options,
         IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
         IReadOnlyDictionary<IOpenApiSchema, string>? inlineObjectTypes)
+        : this(options, allSchemas, inlineObjectTypes, null)
+    {
+    }
+
+    public TypeResolver(
+        GeneratorOptions options,
+        IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
+        IReadOnlyDictionary<IOpenApiSchema, string>? inlineObjectTypes,
+        IReadOnlyDictionary<string, string>? typeNames)
     {
         _options = options;
         _allSchemas = allSchemas;
         _inlineObjectTypes = inlineObjectTypes
             ?? new Dictionary<IOpenApiSchema, string>(ReferenceEqualityComparer.Instance);
+        _typeNames = typeNames ?? new Dictionary<string, string>(StringComparer.Ordinal);
     }
 
     public string Resolve(IOpenApiSchema schema)
@@ -255,7 +266,9 @@ internal class TypeResolver
             return inlineType;
         }
 
-        string refTypeName = NameHelper.ToTypeName(referenceId, _options.ModelPrefix);
+        string refTypeName = _typeNames.TryGetValue(referenceId, out string? resolvedTypeName)
+            ? resolvedTypeName
+            : NameHelper.ToTypeName(referenceId, _options.ModelPrefix);
         return nullable ? refTypeName + "?" : refTypeName;
     }
 
