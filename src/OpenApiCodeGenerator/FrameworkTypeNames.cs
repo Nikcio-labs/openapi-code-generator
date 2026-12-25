@@ -32,6 +32,7 @@ internal static class FrameworkTypeNames
     public const string JsonPropertyName = "global::System.Text.Json.Serialization.JsonPropertyName";
     public const string JsonStringEnumConverter = "global::System.Text.Json.Serialization.JsonStringEnumConverter";
     public const string JsonStringEnumMemberName = "global::System.Text.Json.Serialization.JsonStringEnumMemberName";
+    public const string JsonElement = "global::System.Text.Json.JsonElement";
     public const string JsonException = "global::System.Text.Json.JsonException";
     public const string JsonSerializer = "global::System.Text.Json.JsonSerializer";
     public const string JsonSerializerOptions = "global::System.Text.Json.JsonSerializerOptions";

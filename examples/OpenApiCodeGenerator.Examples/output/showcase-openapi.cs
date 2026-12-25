@@ -217,7 +217,7 @@ public partial record Metadata
 
 
     [JsonExtensionData]
-    public IReadOnlyDictionary<string, string>? AdditionalProperties { get; init; }
+    public Dictionary<string, JsonElement>? AdditionalProperties { get; init; }
 }
 
 /// <summary>

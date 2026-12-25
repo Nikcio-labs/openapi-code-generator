@@ -78,7 +78,7 @@ internal class CSharpCodeEmitter
                 _writer.AppendLine("using System.IO;");
             }
 
-            if (_plan.EmitGenericTypeAliasConverters || _plan.EmitBinaryStreamJsonConverter || _plan.EmitBinaryStreamTypeAliasConverters)
+            if (_plan.EmitGenericTypeAliasConverters || _plan.EmitBinaryStreamJsonConverter || _plan.EmitBinaryStreamTypeAliasConverters || _plan.EmitJsonExtensionData)
             {
                 _writer.AppendLine("using System.Text.Json;");
             }

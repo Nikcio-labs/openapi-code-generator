@@ -652,6 +652,60 @@ public class CSharpSchemaGeneratorTests
         Assert.Equal("{\"id\":7,\"name\":\"Ada\",\"status\":\"active\"}", lines[^1]);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Generate_FromText_AdditionalPropertiesAlongsideProperties_RoundTripsWithSystemTextJsonDefaults(bool useImmutableDictionaries)
+    {
+        const string spec = """
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "t", "version": "1" },
+              "components": {
+                "schemas": {
+                  "Flexible": {
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": { "name": { "type": "string" } },
+                    "additionalProperties": { "type": "integer" }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels",
+            UseImmutableDictionaries = useImmutableDictionaries
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("using System.Text.Json;", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.Dictionary<string, global::System.Text.Json.JsonElement>? AdditionalProperties { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("IReadOnlyDictionary<string", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("Dictionary<string, int>", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+                using System.Text.Json;
+                using GeneratedModels;
+
+                Flexible? model = JsonSerializer.Deserialize<Flexible>("{\"name\":\"a\",\"extra\":5}");
+                Console.WriteLine(model?.Name);
+                Console.WriteLine(model?.AdditionalProperties?["extra"].GetInt32());
+                Console.WriteLine(JsonSerializer.Serialize(model));
+                """);
+
+        Assert.Equal("a", lines[^3]);
+        Assert.Equal("5", lines[^2]);
+        Assert.Equal("{\"name\":\"a\",\"extra\":5}", lines[^1]);
+    }
+
     [Fact]
     public void Generate_FromText_ReferencedEnumWithMatchingPropertyName_EmitsReferencedEnumOnce()
     {
