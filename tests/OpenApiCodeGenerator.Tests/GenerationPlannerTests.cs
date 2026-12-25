@@ -118,6 +118,37 @@ public class GenerationPlannerTests
     }
 
     [Fact]
+    public void Build_WithOnlyIncompatiblePropertyConstraints_DoesNotSetValidationFlag()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Event"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["at"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "date-time",
+                        MinLength = 10
+                    },
+                    ["status"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Enum = [JsonValue.Create("active"), JsonValue.Create("disabled")],
+                        MinLength = 1
+                    }
+                }
+            }
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions(), schemas);
+
+        Assert.False(plan.EmitValidationAttributes);
+    }
+
+    [Fact]
     public void Build_WithBinaryTypeAlias_SetsBinaryConverterFlags()
     {
         var schemas = new Dictionary<string, IOpenApiSchema>

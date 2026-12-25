@@ -19,7 +19,7 @@ internal static class GenerationPlanner
         var knownSchemas = new HashSet<IOpenApiSchema>(hoistResult.Schemas.Values, ReferenceEqualityComparer.Instance);
         InlineEnumPlan inlineEnums = InlineEnumResolver.Resolve(hoistResult.Schemas, knownSchemas, hoistResult.TypeNames, options);
         HashSet<string> enumTypeNames = CollectEnumTypeNames(hoistResult.Schemas, inlineEnums.Map, options.ModelPrefix);
-        FeatureFlags flags = DetectFeatures(options, hoistResult.Schemas, typeResolver);
+        FeatureFlags flags = DetectFeatures(options, hoistResult.Schemas, typeResolver, knownSchemas, inlineEnums.Map);
 
         return new GenerationPlan
         {
@@ -64,7 +64,9 @@ internal static class GenerationPlanner
     private static FeatureFlags DetectFeatures(
         GeneratorOptions options,
         IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
-        TypeResolver typeResolver)
+        TypeResolver typeResolver,
+        IReadOnlySet<IOpenApiSchema> knownSchemas,
+        IReadOnlyDictionary<(string SchemaName, string PropertyName), string> inlineEnumMap)
     {
         bool hasTypeAliasConverter = false;
         bool hasBinaryTypeAliasConverter = false;
@@ -72,7 +74,7 @@ internal static class GenerationPlanner
         bool hasValidationConstraints = false;
         bool hasJsonExtensionData = false;
 
-        foreach (IOpenApiSchema schema in allSchemas.Values)
+        foreach ((string schemaName, IOpenApiSchema schema) in allSchemas)
         {
             if (!hasJsonExtensionData &&
                 SchemaClassifier.ShouldEmitAsRecord(schema) &&
@@ -99,16 +101,22 @@ internal static class GenerationPlanner
                 continue;
             }
 
-            foreach (IOpenApiSchema propertySchema in SchemaInspector.CollectProperties(schema).Values)
+            foreach ((string propertyName, IOpenApiSchema propertySchema) in SchemaInspector.CollectProperties(schema))
             {
                 if (!hasBinaryStreamProperty && typeResolver.IsBinaryStreamPropertyType(propertySchema))
                 {
                     hasBinaryStreamProperty = true;
                 }
 
-                if (options.EmitValidationAttributes && !hasValidationConstraints && ValidationAttributeEmitter.HasValidationConstraints(propertySchema))
+                if (options.EmitValidationAttributes && !hasValidationConstraints)
                 {
-                    hasValidationConstraints = true;
+                    string? resolvedType = SchemaClassifier.IsInlineEnum(propertySchema, knownSchemas)
+                        ? inlineEnumMap.GetValueOrDefault((schemaName, propertyName))
+                        : typeResolver.Resolve(propertySchema);
+                    if (ValidationAttributeEmitter.HasValidationConstraints(propertySchema, resolvedType))
+                    {
+                        hasValidationConstraints = true;
+                    }
                 }
 
                 if (hasBinaryStreamProperty && (!options.EmitValidationAttributes || hasValidationConstraints))
