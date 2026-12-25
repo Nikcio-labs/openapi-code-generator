@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.6.5](https://github.com/Nikcio-labs/openapi-code-generator/compare/v1.6.4...v1.6.5) (2026-12-25)
+
+
+### Fixed
+
+* avoid hoisted schema names overwriting prefixed components ([#307](https://github.com/Nikcio-labs/openapi-code-generator/issues/307)) ([4dd6a6b](https://github.com/Nikcio-labs/openapi-code-generator/commit/4dd6a6ba6fd9ce6cb83d8d5a8ccaa912af42b64a))
+* avoid null! initializer for disabled default values ([#311](https://github.com/Nikcio-labs/openapi-code-generator/issues/311)) ([04a86a7](https://github.com/Nikcio-labs/openapi-code-generator/commit/04a86a772ca0ea04472140eac00363800b43f730))
+* cast integer enum defaults to enum type ([#313](https://github.com/Nikcio-labs/openapi-code-generator/issues/313)) ([1b6daeb](https://github.com/Nikcio-labs/openapi-code-generator/commit/1b6daeb49018c61430dc3d2d48200318108eeaf0))
+* **cli:** handle expected input and output errors cleanly ([#289](https://github.com/Nikcio-labs/openapi-code-generator/issues/289)) ([c9109a2](https://github.com/Nikcio-labs/openapi-code-generator/commit/c9109a29c9603a87893b2d6a3dc70a9f52fad417))
+* **cli:** only treat help and version as options ([#288](https://github.com/Nikcio-labs/openapi-code-generator/issues/288)) ([595dd07](https://github.com/Nikcio-labs/openapi-code-generator/commit/595dd07358f14a89f6a3df4c3955a41ad6df74f6))
+* **cli:** reject unknown options ([#287](https://github.com/Nikcio-labs/openapi-code-generator/issues/287)) ([1b2c66c](https://github.com/Nikcio-labs/openapi-code-generator/commit/1b2c66c326c5729f592e0d67e1e41bccd32002b3))
+* **cli:** report CLI assembly version for --version ([#286](https://github.com/Nikcio-labs/openapi-code-generator/issues/286)) ([63db2cf](https://github.com/Nikcio-labs/openapi-code-generator/commit/63db2cf33b12bac25b4a640d1691124705fff78a))
+* emit extension data for allOf schemas ([#308](https://github.com/Nikcio-labs/openapi-code-generator/issues/308)) ([0c47859](https://github.com/Nikcio-labs/openapi-code-generator/commit/0c4785964ccab4ecd978c382c8834e00a30a65fd))
+* emit validation attributes only for compatible CLR types ([#317](https://github.com/Nikcio-labs/openapi-code-generator/issues/317)) ([9025264](https://github.com/Nikcio-labs/openapi-code-generator/commit/9025264c50804487199460ad451f97e2f941b9aa))
+* emit values for non-empty array defaults ([#306](https://github.com/Nikcio-labs/openapi-code-generator/issues/306)) ([8d0234c](https://github.com/Nikcio-labs/openapi-code-generator/commit/8d0234c519c6b99503eadc3c7041dccf3d03b0f1))
+* escape discriminator literals in generated attributes ([#305](https://github.com/Nikcio-labs/openapi-code-generator/issues/305)) ([e9aed97](https://github.com/Nikcio-labs/openapi-code-generator/commit/e9aed9732a1b2bcabc4b6699b63315f5788bd58d))
+* fully qualify framework types in generated code ([#331](https://github.com/Nikcio-labs/openapi-code-generator/issues/331)) ([4333c9a](https://github.com/Nikcio-labs/openapi-code-generator/commit/4333c9a6aec34722ed099a913ffb252abb17e945))
+* handle formatted string defaults safely ([#315](https://github.com/Nikcio-labs/openapi-code-generator/issues/315)) ([9904bd4](https://github.com/Nikcio-labs/openapi-code-generator/commit/9904bd434c1ed0975ed30415ebaa3b61f55f4212))
+* parameterize binary stream alias converter value type ([#304](https://github.com/Nikcio-labs/openapi-code-generator/issues/304)) ([a4ab80a](https://github.com/Nikcio-labs/openapi-code-generator/commit/a4ab80aff291b5df8c29235a35b4abd9d19884ba))
+* redeclare inherited properties made required by allOf ([#324](https://github.com/Nikcio-labs/openapi-code-generator/issues/324)) ([589709c](https://github.com/Nikcio-labs/openapi-code-generator/commit/589709c9201d6ecbe23df7728a072fef73fb8941))
+* reject boolean schemas cleanly instead of crashing ([#310](https://github.com/Nikcio-labs/openapi-code-generator/issues/310)) ([512051e](https://github.com/Nikcio-labs/openapi-code-generator/commit/512051ea2823952a4fd33cd458ce650b88c9682f))
+* report OpenAPI parse diagnostics with schemas present ([#290](https://github.com/Nikcio-labs/openapi-code-generator/issues/290)) ([f3b5579](https://github.com/Nikcio-labs/openapi-code-generator/commit/f3b5579a86f1d5d0017d0485d22e52fdbce79aa7))
+* reserve generated helper type names ([#314](https://github.com/Nikcio-labs/openapi-code-generator/issues/314)) ([820bcdd](https://github.com/Nikcio-labs/openapi-code-generator/commit/820bcdd0c8692fd23d7d437bf8fd829666cd24cf))
+* split doc comments on unicode line separators ([#303](https://github.com/Nikcio-labs/openapi-code-generator/issues/303)) ([fa98e20](https://github.com/Nikcio-labs/openapi-code-generator/commit/fa98e202228d35e829724c99660b3e0baea39572))
+* suppress obsolete-reference warnings in generated code ([#312](https://github.com/Nikcio-labs/openapi-code-generator/issues/312)) ([5df9489](https://github.com/Nikcio-labs/openapi-code-generator/commit/5df9489d5e4a6cd9470557b4b3df13625af62b66))
+* use long underlying type for int64 enums ([#309](https://github.com/Nikcio-labs/openapi-code-generator/issues/309)) ([b80f1ee](https://github.com/Nikcio-labs/openapi-code-generator/commit/b80f1ee375878edc606558aa8e37a916034d0a95))
+
 ## [1.6.4](https://github.com/Nikcio-labs/openapi-code-generator/compare/v1.6.3...v1.6.4) (2026-11-14)
 
 
