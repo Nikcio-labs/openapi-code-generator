@@ -385,10 +385,14 @@ public class CSharpSchemaGeneratorTests
         string result = generator.GenerateFromFile(GetFixturePath("comprehensive-api.json"));
 
         Assert.Contains("public abstract partial record Shape", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record Circle : Shape", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record Rectangle : Shape", result, StringComparison.Ordinal);
+        Assert.Contains("public partial record Triangle : Shape", result, StringComparison.Ordinal);
         Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Circle), \"circle\")]", result, StringComparison.Ordinal);
         Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
         Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Triangle), \"triangle\")]", result, StringComparison.Ordinal);
         Assert.Contains("[global::System.Text.Json.Serialization.JsonPolymorphic(TypeDiscriminatorPropertyName = \"shapeType\")]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Text.Json.Serialization.JsonPropertyName(\"shapeType\")]", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1421,7 +1425,7 @@ public class CSharpSchemaGeneratorTests
     }
 
     [Fact]
-    public async Task Generate_ComprehensiveApi_OneOfDiscriminatedUnion_DefaultSystemTextJsonReportsUnsupportedDerivedType()
+    public async Task Generate_ComprehensiveApi_OneOfDiscriminatedUnion_DefaultSystemTextJsonRoundTripsDerivedType()
     {
         var generator = new CSharpSchemaGenerator(new GeneratorOptions
         {
@@ -1430,31 +1434,26 @@ public class CSharpSchemaGeneratorTests
         });
 
         string generatedCode = generator.GenerateFromFile(GetFixturePath("comprehensive-api.json"));
+        Assert.Contains("public partial record Circle : Shape", generatedCode, StringComparison.Ordinal);
+
         string[] lines = await GetSerializationLinesAsync(generatedCode, """
                 using System;
                 using System.Text.Json;
                 using GeneratedModels;
 
-                try
-                {
-                    Shape? shape = JsonSerializer.Deserialize<Shape>("{\"shapeType\":\"circle\",\"radius\":2.5}");
-                    Console.WriteLine(shape?.GetType().Name ?? "<null>");
-                    Console.WriteLine(JsonSerializer.Serialize(shape));
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine(ex.GetType().Name);
-                    Console.WriteLine(ex.Message);
-                }
+                Shape? shape = JsonSerializer.Deserialize<Shape>("{\"shapeType\":\"circle\",\"radius\":2.5}");
+                Console.WriteLine(shape?.GetType().Name ?? "<null>");
+                Console.WriteLine((shape as Circle)?.Radius);
+                Console.WriteLine(JsonSerializer.Serialize(shape));
                 """);
 
-        Assert.Equal("InvalidOperationException", lines[^2]);
-        Assert.Contains("not a supported derived type", lines[^1], StringComparison.Ordinal);
-        Assert.Contains("GeneratedModels.Shape", lines[^1], StringComparison.Ordinal);
+        Assert.Equal("Circle", lines[^3]);
+        Assert.Equal("2.5", lines[^2]);
+        Assert.Equal("{\"shapeType\":\"circle\",\"radius\":2.5}", lines[^1]);
     }
 
     [Fact]
-    public async Task Generate_ComprehensiveApi_AnyOfUnion_DefaultSystemTextJsonReportsUnsupportedDerivedType()
+    public async Task Generate_ComprehensiveApi_AnyOfUnion_DefaultSystemTextJsonRoundTripsConcreteVariant()
     {
         var generator = new CSharpSchemaGenerator(new GeneratorOptions
         {
@@ -1463,27 +1462,155 @@ public class CSharpSchemaGeneratorTests
         });
 
         string generatedCode = generator.GenerateFromFile(GetFixturePath("comprehensive-api.json"));
+        Assert.Contains("public partial record EmailNotification : NotificationPreference", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(EmailNotification)", generatedCode, StringComparison.Ordinal);
+
         string[] lines = await GetSerializationLinesAsync(generatedCode, """
                 using System;
                 using System.Text.Json;
                 using GeneratedModels;
 
+                NotificationPreference preference = new EmailNotification { EmailAddress = "ada@example.com", HtmlFormat = true };
+                Console.WriteLine(preference is EmailNotification);
+                EmailNotification? email = JsonSerializer.Deserialize<EmailNotification>("{\"emailAddress\":\"ada@example.com\",\"htmlFormat\":true}");
+                Console.WriteLine($"{email?.EmailAddress}|{email?.HtmlFormat}|{email is NotificationPreference}");
+                Console.WriteLine(JsonSerializer.Serialize(email));
+                """);
+
+        Assert.Equal("True", lines[^3]);
+        Assert.Equal("ada@example.com|True|True", lines[^2]);
+        Assert.Equal("{\"emailAddress\":\"ada@example.com\",\"htmlFormat\":true}", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_DiscriminatedUnionVariantWithDiscriminatorProperty_RoundTrips()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.0.3",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Shape": {
+                                        "oneOf": [{ "$ref": "#/components/schemas/Circle" }],
+                                        "discriminator": {
+                                            "propertyName": "kind",
+                                            "mapping": { "circle": "#/components/schemas/Circle" }
+                                        }
+                                    },
+                                    "Circle": {
+                                        "type": "object",
+                                        "required": ["kind", "radius"],
+                                        "properties": {
+                                            "kind": { "type": "string" },
+                                            "radius": { "type": "number" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public abstract partial record Shape", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public partial record Circle : Shape", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Circle), \"circle\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\")]", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Text.Json.Serialization.JsonPropertyName(\"kind\")]", generatedCode, StringComparison.Ordinal);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+                using System;
+                using System.Text.Json;
+                using GeneratedModels;
+
+                Shape? shape = JsonSerializer.Deserialize<Shape>("{\"kind\":\"circle\",\"radius\":2}");
+                Console.WriteLine($"{shape?.GetType().Name}|{(shape as Circle)?.Radius}|{shape is Circle}");
+                Console.WriteLine(JsonSerializer.Serialize(shape));
+                """);
+
+        Assert.Equal("Circle|2|True", lines[^2]);
+        Assert.Equal("{\"kind\":\"circle\",\"radius\":2}", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_NoDiscriminatorUnion_DoesNotEmitInvalidPolymorphicMetadata()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.0.3",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Value": {
+                                        "oneOf": [
+                                            { "$ref": "#/components/schemas/A" },
+                                            { "$ref": "#/components/schemas/B" }
+                                        ]
+                                    },
+                                    "A": {
+                                        "type": "object",
+                                        "required": ["x"],
+                                        "properties": {
+                                            "x": { "type": "string" }
+                                        }
+                                    },
+                                    "B": {
+                                        "type": "object",
+                                        "required": ["y"],
+                                        "properties": {
+                                            "y": { "type": "string" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public abstract partial record Value", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public partial record A : Value", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public partial record B : Value", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Text.Json.Serialization.JsonDerivedType(", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Text.Json.Serialization.JsonPolymorphic(", generatedCode, StringComparison.Ordinal);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+                using System;
+                using System.Text.Json;
+                using GeneratedModels;
+
+                Value value = new A { X = "hello" };
+                Console.WriteLine(value is A { X: "hello" });
+                A? variant = JsonSerializer.Deserialize<A>("{\"x\":\"hello\"}");
+                Console.WriteLine($"{variant?.X}|{variant is Value}");
                 try
                 {
-                    NotificationPreference? preference = JsonSerializer.Deserialize<NotificationPreference>("{\"email\":\"ada@example.com\",\"enabled\":true}");
-                    Console.WriteLine(preference?.GetType().Name ?? "<null>");
-                    Console.WriteLine(JsonSerializer.Serialize(preference));
+                    JsonSerializer.Deserialize<Value>("{\"x\":\"hello\"}");
+                    Console.WriteLine("none");
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine(ex.GetType().Name);
-                    Console.WriteLine(ex.Message);
+                    bool unsupported = ex is InvalidOperationException && ex.Message.Contains("not a supported derived type");
+                    Console.WriteLine($"{ex.GetType().Name}|{unsupported}");
                 }
                 """);
 
-        Assert.Equal("InvalidOperationException", lines[^2]);
-        Assert.Contains("not a supported derived type", lines[^1], StringComparison.Ordinal);
-        Assert.Contains("GeneratedModels.NotificationPreference", lines[^1], StringComparison.Ordinal);
+        Assert.Equal("True", lines[^3]);
+        Assert.Equal("hello|True", lines[^2]);
+        Assert.Equal("NotSupportedException|False", lines[^1]);
     }
 
     [Fact]
@@ -2563,8 +2690,9 @@ public class CSharpSchemaGeneratorTests
         string generatedCode = generator.GenerateFromText(spec);
 
         Assert.Contains("public abstract partial record IntegrationOwner", generatedCode, StringComparison.Ordinal);
-        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(SimpleUser), \"SimpleUser\")]", generatedCode, StringComparison.Ordinal);
-        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Enterprise), \"Enterprise\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public partial record SimpleUser : IntegrationOwner", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public partial record Enterprise : IntegrationOwner", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Text.Json.Serialization.JsonDerivedType(", generatedCode, StringComparison.Ordinal);
         Assert.Contains("public required IntegrationOwner Owner { get; init; }", generatedCode, StringComparison.Ordinal);
         Assert.DoesNotContain("public required object Owner", generatedCode, StringComparison.Ordinal);
 
@@ -2727,6 +2855,100 @@ public class CSharpSchemaGeneratorTests
         });
 
         string generatedCode = generator.GenerateFromText(spec);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_UnionInheritanceConflicts_CompilesWithWarningsAsErrors()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.0.3",
+                            "info": { "title": "Conflict Test", "version": "1.0.0" },
+                            "components": {
+                                "schemas": {
+                                    "Pet": {
+                                        "type": "object",
+                                        "required": ["kind", "name"],
+                                        "properties": {
+                                            "kind": { "type": "string" },
+                                            "name": { "type": "string" }
+                                        }
+                                    },
+                                    "Cat": {
+                                        "allOf": [
+                                            { "$ref": "#/components/schemas/Pet" },
+                                            {
+                                                "type": "object",
+                                                "properties": {
+                                                    "meow": { "type": "string" }
+                                                }
+                                            }
+                                        ]
+                                    },
+                                    "Circle": {
+                                        "type": "object",
+                                        "required": ["kind", "radius"],
+                                        "properties": {
+                                            "kind": { "type": "string" },
+                                            "radius": { "type": "number" }
+                                        }
+                                    },
+                                    "Other": {
+                                        "type": "object",
+                                        "required": ["kind"],
+                                        "properties": {
+                                            "kind": { "type": "string" },
+                                            "label": { "type": "string" }
+                                        }
+                                    },
+                                    "Shape": {
+                                        "oneOf": [
+                                            { "$ref": "#/components/schemas/Cat" },
+                                            { "$ref": "#/components/schemas/Circle" }
+                                        ],
+                                        "discriminator": {
+                                            "propertyName": "kind",
+                                            "mapping": {
+                                                "cat": "#/components/schemas/Cat",
+                                                "circle": "#/components/schemas/Circle"
+                                            }
+                                        }
+                                    },
+                                    "Alternative": {
+                                        "oneOf": [
+                                            { "$ref": "#/components/schemas/Circle" },
+                                            { "$ref": "#/components/schemas/Other" }
+                                        ],
+                                        "discriminator": {
+                                            "propertyName": "kind",
+                                            "mapping": {
+                                                "circleAlt": "#/components/schemas/Circle",
+                                                "other": "#/components/schemas/Other"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public partial record Cat : Pet", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public partial record Circle : Shape", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public partial record Other : Alternative", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("public partial record Cat : Shape", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("public partial record Circle : Alternative", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Cat)", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Circle), \"circleAlt\")]", generatedCode, StringComparison.Ordinal);
 
         await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
     }

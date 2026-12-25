@@ -19,6 +19,8 @@ internal sealed class GenerationPlan
 
     public required InlineEnumPlan InlineEnums { get; init; }
 
+    public required UnionInheritancePlan UnionInheritance { get; init; }
+
     public required TypeResolver TypeResolver { get; init; }
 
     public required bool EmitGenericTypeAliasConverters { get; init; }
