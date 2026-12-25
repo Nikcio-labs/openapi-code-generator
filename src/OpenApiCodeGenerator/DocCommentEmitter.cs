@@ -37,7 +37,7 @@ internal sealed class DocCommentEmitter
     {
         if (_options.EmitObsoleteAttribute && schema.Deprecated)
         {
-            _writer.AppendLine("[Obsolete]");
+            _writer.AppendLine($"[{FrameworkTypeNames.Obsolete}]");
         }
     }
 }

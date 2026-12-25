@@ -85,10 +85,10 @@ internal sealed class UnionEmitter
         {
             foreach ((string discriminatorValue, string derivedType) in mapping)
             {
-                _writer.AppendLine($"[JsonDerivedType(typeof({derivedType}), \"{CSharpEscaping.EscapeStringLiteral(discriminatorValue)}\")]");
+                _writer.AppendLine($"[{FrameworkTypeNames.JsonDerivedType}(typeof({derivedType}), \"{CSharpEscaping.EscapeStringLiteral(discriminatorValue)}\")]");
             }
 
-            _writer.AppendLine($"[JsonPolymorphic(TypeDiscriminatorPropertyName = \"{CSharpEscaping.EscapeStringLiteral(discriminator.PropertyName!)}\")]");
+            _writer.AppendLine($"[{FrameworkTypeNames.JsonPolymorphic}(TypeDiscriminatorPropertyName = \"{CSharpEscaping.EscapeStringLiteral(discriminator.PropertyName!)}\")]");
         }
 
         _writer.AppendLine($"public abstract partial record {typeName};");
