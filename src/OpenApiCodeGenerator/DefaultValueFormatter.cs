@@ -137,7 +137,7 @@ internal sealed class DefaultValueFormatter
                     DateTimeStyles.RoundtripKind,
                     out DateTimeOffset dateTimeOffset))
             {
-                return $"DateTimeOffset.Parse(\"{dateTimeOffset.ToString("O", CultureInfo.InvariantCulture)}\", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)";
+                return $"{FrameworkTypeNames.DateTimeOffset}.Parse(\"{dateTimeOffset.ToString("O", CultureInfo.InvariantCulture)}\", {FrameworkTypeNames.CultureInfo}.InvariantCulture, {FrameworkTypeNames.DateTimeStyles}.RoundtripKind)";
             }
 
             if (MatchesFormat(format, "date") && DateOnly.TryParse(
@@ -146,7 +146,7 @@ internal sealed class DefaultValueFormatter
                     DateTimeStyles.None,
                     out DateOnly dateOnly))
             {
-                return $"DateOnly.ParseExact(\"{dateOnly:yyyy-MM-dd}\", \"yyyy-MM-dd\", CultureInfo.InvariantCulture)";
+                return $"{FrameworkTypeNames.DateOnly}.ParseExact(\"{dateOnly:yyyy-MM-dd}\", \"yyyy-MM-dd\", {FrameworkTypeNames.CultureInfo}.InvariantCulture)";
             }
 
             if (MatchesFormat(format, "time") && TimeOnly.TryParse(
@@ -155,12 +155,12 @@ internal sealed class DefaultValueFormatter
                     DateTimeStyles.None,
                     out TimeOnly timeOnly))
             {
-                return $"TimeOnly.Parse(\"{timeOnly.ToString("O", CultureInfo.InvariantCulture)}\", CultureInfo.InvariantCulture)";
+                return $"{FrameworkTypeNames.TimeOnly}.Parse(\"{timeOnly.ToString("O", CultureInfo.InvariantCulture)}\", {FrameworkTypeNames.CultureInfo}.InvariantCulture)";
             }
 
             if (MatchesFormat(format, "uuid") && Guid.TryParse(stringValue, out Guid guid))
             {
-                return $"Guid.Parse(\"{guid}\")";
+                return $"{FrameworkTypeNames.Guid}.Parse(\"{guid}\")";
             }
 
             if (MatchesFormat(format, "duration") && TryParseDuration(stringValue))
@@ -170,12 +170,12 @@ internal sealed class DefaultValueFormatter
 
             if (MatchesFormat(format, "byte") && IsValidBase64(stringValue))
             {
-                return $"Convert.FromBase64String(\"{CSharpEscaping.EscapeStringLiteral(stringValue)}\")";
+                return $"{FrameworkTypeNames.Convert}.FromBase64String(\"{CSharpEscaping.EscapeStringLiteral(stringValue)}\")";
             }
 
             if (MatchesFormat(format, "uri") && Uri.TryCreate(stringValue, UriKind.Absolute, out Uri? uri))
             {
-                return $"new Uri(\"{CSharpEscaping.EscapeStringLiteral(uri.ToString())}\")";
+                return $"new {FrameworkTypeNames.Uri}(\"{CSharpEscaping.EscapeStringLiteral(uri.ToString())}\")";
             }
 
             if (string.Equals(baseTypeName, "string", StringComparison.Ordinal))
@@ -275,7 +275,13 @@ internal sealed class DefaultValueFormatter
 
     private static bool IsStringCompatibleType(string baseTypeName)
     {
-        return baseTypeName is "string" or "DateTimeOffset" or "DateOnly" or "TimeOnly" or "Guid" or "Uri" or "TimeSpan" or "object";
+        return baseTypeName is "string" or "object"
+            || baseTypeName == FrameworkTypeNames.DateTimeOffset
+            || baseTypeName == FrameworkTypeNames.DateOnly
+            || baseTypeName == FrameworkTypeNames.TimeOnly
+            || baseTypeName == FrameworkTypeNames.Guid
+            || baseTypeName == FrameworkTypeNames.Uri
+            || baseTypeName == FrameworkTypeNames.TimeSpan;
     }
 
     private static bool IsNumericType(string baseTypeName)
@@ -328,7 +334,11 @@ internal sealed class DefaultValueFormatter
     {
         return baseTypeName is "bool" or "byte" or "sbyte" or "short" or "ushort"
             or "int" or "uint" or "long" or "ulong" or "float" or "double"
-            or "decimal" or "char" or "DateTimeOffset" or "DateOnly" or "TimeOnly"
-            or "TimeSpan" or "Guid";
+            or "decimal" or "char"
+            || baseTypeName == FrameworkTypeNames.DateTimeOffset
+            || baseTypeName == FrameworkTypeNames.DateOnly
+            || baseTypeName == FrameworkTypeNames.TimeOnly
+            || baseTypeName == FrameworkTypeNames.TimeSpan
+            || baseTypeName == FrameworkTypeNames.Guid;
     }
 }
