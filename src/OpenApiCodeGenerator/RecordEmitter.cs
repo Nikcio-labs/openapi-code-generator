@@ -146,6 +146,12 @@ internal sealed class RecordEmitter
                 string dictionaryType = _options.UseImmutableDictionaries ? FrameworkTypeNames.IReadOnlyDictionary : FrameworkTypeNames.Dictionary;
                 _writer.AppendLine();
                 _writer.AppendLine($"[{FrameworkTypeNames.JsonExtensionData}]");
+                if (_typeResolver.IsBinaryStreamPropertyType(additionalProperties) ||
+                    _typeResolver.RequiresBinaryStreamCollectionConverter(additionalProperties))
+                {
+                    _writer.AppendLine($"[{FrameworkTypeNames.JsonConverter}(typeof({GeneratedIdentifiers.BinaryStreamCollectionJsonConverterFactory}))]");
+                }
+
                 _writer.AppendLine($"public {dictionaryType}<string, {valueType}>? AdditionalProperties {{ get; init; }}");
             }
         });
@@ -191,6 +197,10 @@ internal sealed class RecordEmitter
         if (_typeResolver.IsBinaryStreamPropertyType(propertySchema))
         {
             _writer.AppendLine($"[{FrameworkTypeNames.JsonConverter}(typeof({GeneratedIdentifiers.BinaryStreamJsonConverter}))]");
+        }
+        else if (_typeResolver.RequiresBinaryStreamCollectionConverter(propertySchema))
+        {
+            _writer.AppendLine($"[{FrameworkTypeNames.JsonConverter}(typeof({GeneratedIdentifiers.BinaryStreamCollectionJsonConverterFactory}))]");
         }
 
         string? defaultLiteral = _defaultValues.Format(propertySchema, typeName);

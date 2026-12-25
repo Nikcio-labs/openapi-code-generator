@@ -165,11 +165,174 @@ public class GenerationPlannerTests
         Assert.False(plan.EmitGenericTypeAliasConverters);
         Assert.True(plan.EmitBinaryStreamTypeAliasConverters);
         Assert.True(plan.EmitBinaryStreamJsonConverter);
+        Assert.False(plan.EmitBinaryStreamCollectionJsonConverter);
+    }
+
+    [Fact]
+    public void Build_WithBinaryStreamArrayProperty_SetsCollectionConverterFlags()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Holder"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["files"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+                    }
+                }
+            }
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions(), schemas);
+
+        Assert.True(plan.EmitBinaryStreamJsonConverter);
+        Assert.True(plan.EmitBinaryStreamCollectionJsonConverter);
+    }
+
+    [Fact]
+    public void Build_WithBinaryStreamDictionaryProperty_SetsCollectionConverterFlags()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Holder"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["files"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Object,
+                        AdditionalProperties = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+                    }
+                }
+            }
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions(), schemas);
+
+        Assert.True(plan.EmitBinaryStreamJsonConverter);
+        Assert.True(plan.EmitBinaryStreamCollectionJsonConverter);
+    }
+
+    [Fact]
+    public void Build_WithNestedBinaryStreamCollections_SetsCollectionConverterFlags()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Holder"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["nested"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchema
+                        {
+                            Type = JsonSchemaType.Object,
+                            AdditionalProperties = new OpenApiSchema
+                            {
+                                Type = JsonSchemaType.Array,
+                                Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+                            }
+                        }
+                    }
+                }
+            }
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions(), schemas);
+
+        Assert.True(plan.EmitBinaryStreamJsonConverter);
+        Assert.True(plan.EmitBinaryStreamCollectionJsonConverter);
+    }
+
+    [Fact]
+    public void Build_WithInlineBinaryStreamAliasArray_SetsCollectionConverterFlags()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["FileContent"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "binary"
+            },
+            ["Holder"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["files"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchemaReference("FileContent")
+                    }
+                }
+            }
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions { InlinePrimitiveTypeAliases = true }, schemas);
+
+        Assert.True(plan.EmitBinaryStreamJsonConverter);
+        Assert.True(plan.EmitBinaryStreamCollectionJsonConverter);
+    }
+
+    [Fact]
+    public void Build_WithBinaryStreamAdditionalProperties_SetsCollectionConverterFlags()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Holder"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["name"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                },
+                AdditionalProperties = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Array,
+                    Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+                }
+            }
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions(), schemas);
+
+        Assert.True(plan.EmitBinaryStreamJsonConverter);
+        Assert.True(plan.EmitBinaryStreamCollectionJsonConverter);
+    }
+
+    [Fact]
+    public void Build_WithRecursiveSchemaCycle_Terminates()
+    {
+        var node = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Properties = new Dictionary<string, IOpenApiSchema>()
+        };
+        node.Properties["next"] = new OpenApiSchemaReference("Node");
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Node"] = node
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions(), schemas);
+
+        Assert.False(plan.EmitBinaryStreamJsonConverter);
+        Assert.False(plan.EmitBinaryStreamCollectionJsonConverter);
     }
 
     [Theory]
     [InlineData("IOpenApiGeneratedTypeAlias")]
     [InlineData("OpenApiGeneratedBinaryStreamJsonConverter")]
+    [InlineData("OpenApiGeneratedBinaryStreamCollectionJsonConverterFactory")]
+    [InlineData("OpenApiGeneratedBinaryStreamListJsonConverter")]
+    [InlineData("OpenApiGeneratedBinaryStreamDictionaryJsonConverter")]
     [InlineData("OpenApiGeneratedTypeAliasJsonConverter")]
     [InlineData("OpenApiGeneratedBinaryStreamTypeAliasJsonConverter")]
     public void Build_WithSchemaNameMatchingGeneratedHelper_ReservesDistinctTypeName(string helperName)
@@ -187,6 +350,9 @@ public class GenerationPlannerTests
     [Theory]
     [InlineData("IOpenApiGenerated", "TypeAlias", "IOpenApiGeneratedTypeAlias")]
     [InlineData("OpenApiGenerated", "BinaryStreamJsonConverter", "OpenApiGeneratedBinaryStreamJsonConverter")]
+    [InlineData("OpenApiGenerated", "BinaryStreamCollectionJsonConverterFactory", "OpenApiGeneratedBinaryStreamCollectionJsonConverterFactory")]
+    [InlineData("OpenApiGenerated", "BinaryStreamListJsonConverter", "OpenApiGeneratedBinaryStreamListJsonConverter")]
+    [InlineData("OpenApiGenerated", "BinaryStreamDictionaryJsonConverter", "OpenApiGeneratedBinaryStreamDictionaryJsonConverter")]
     [InlineData("OpenApiGenerated", "TypeAliasJsonConverter", "OpenApiGeneratedTypeAliasJsonConverter")]
     [InlineData("OpenApiGenerated", "BinaryStreamTypeAliasJsonConverter", "OpenApiGeneratedBinaryStreamTypeAliasJsonConverter")]
     public void Build_WithModelPrefixFinalNameMatchingGeneratedHelper_ReservesDistinctTypeName(

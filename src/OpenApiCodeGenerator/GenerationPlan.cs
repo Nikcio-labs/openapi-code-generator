@@ -27,5 +27,7 @@ internal sealed class GenerationPlan
 
     public required bool EmitBinaryStreamJsonConverter { get; init; }
 
+    public required bool EmitBinaryStreamCollectionJsonConverter { get; init; }
+
     public required bool EmitValidationAttributes { get; init; }
 }

@@ -15,7 +15,11 @@ public class CSharpSchemaGeneratorTests
         return Path.Combine(AppContext.BaseDirectory, "Fixtures", fileName);
     }
 
-    private static async Task<string[]> GetSerializationLinesAsync(string generatedCode, string programSource)
+    private static async Task<string[]> GetSerializationLinesAsync(
+        string generatedCode,
+        string programSource,
+        bool implicitUsings = true,
+        bool treatWarningsAsErrors = false)
     {
         string tempRoot = Path.Combine(
             AppContext.BaseDirectory,
@@ -37,15 +41,15 @@ public class CSharpSchemaGeneratorTests
 
             await File.WriteAllTextAsync(generatedPath, generatedCode).ConfigureAwait(false);
             await File.WriteAllTextAsync(programPath, programSource).ConfigureAwait(false);
-            await File.WriteAllTextAsync(projectPath, """
+            await File.WriteAllTextAsync(projectPath, $$"""
                 <Project Sdk="Microsoft.NET.Sdk">
                   <PropertyGroup>
                     <OutputType>Exe</OutputType>
                     <TargetFramework>net10.0</TargetFramework>
-                    <ImplicitUsings>enable</ImplicitUsings>
+                    <ImplicitUsings>{{(implicitUsings ? "enable" : "disable")}}</ImplicitUsings>
                     <Nullable>enable</Nullable>
-                    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-                    <CodeAnalysisTreatWarningsAsErrors>false</CodeAnalysisTreatWarningsAsErrors>
+                    <TreatWarningsAsErrors>{{(treatWarningsAsErrors ? "true" : "false")}}</TreatWarningsAsErrors>
+                    <CodeAnalysisTreatWarningsAsErrors>{{(treatWarningsAsErrors ? "true" : "false")}}</CodeAnalysisTreatWarningsAsErrors>
                     <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
                   </PropertyGroup>
                 </Project>
@@ -1213,6 +1217,309 @@ public class CSharpSchemaGeneratorTests
         });
 
         string generatedCode = generator.GenerateFromSchemas(schemas);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_BinaryStreamArray_RoundTripsWithSystemTextJsonDefaults()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Holder": {
+                                        "type": "object",
+                                        "properties": {
+                                            "files": {
+                                                "type": "array",
+                                                "items": { "type": "string", "format": "binary" }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("using System.IO;", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("using System.Text.Json;", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamCollectionJsonConverterFactory : global::System.Text.Json.Serialization.JsonConverterFactory", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonConverter(typeof(OpenApiGeneratedBinaryStreamCollectionJsonConverterFactory))]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyList<global::System.IO.Stream>? Files { get; init; }", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System;
+            using System.IO;
+            using System.Text;
+            using System.Text.Json;
+            using GeneratedModels;
+
+            Holder? holder = JsonSerializer.Deserialize<Holder>("{\"files\":[\"aGVsbG8=\"]}");
+            using var reader = new StreamReader(holder!.Files![0], Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
+            Console.WriteLine(reader.ReadToEnd());
+            Console.WriteLine(JsonSerializer.Serialize(holder));
+            """, implicitUsings: false, treatWarningsAsErrors: true);
+
+        Assert.Equal("hello", lines[^2]);
+        Assert.Equal("{\"files\":[\"aGVsbG8=\"]}", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_BinaryStreamDictionaryAndNestedCollections_RoundTripsWithSystemTextJsonDefaults()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Holder": {
+                                        "type": "object",
+                                        "properties": {
+                                            "dict": {
+                                                "type": "object",
+                                                "additionalProperties": { "type": "string", "format": "binary" }
+                                            },
+                                            "matrix": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "array",
+                                                    "items": { "type": "string", "format": "binary" }
+                                                }
+                                            },
+                                            "nested": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "array",
+                                                        "items": { "type": "string", "format": "binary" }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyDictionary<string, global::System.IO.Stream>? Dict { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyList<global::System.Collections.Generic.IReadOnlyList<global::System.IO.Stream>>? Matrix { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyList<global::System.Collections.Generic.IReadOnlyDictionary<string, global::System.Collections.Generic.IReadOnlyList<global::System.IO.Stream>>>? Nested { get; init; }", generatedCode, StringComparison.Ordinal);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System;
+            using System.IO;
+            using System.Text;
+            using System.Text.Json;
+            using GeneratedModels;
+
+            static string ReadStream(Stream stream)
+            {
+                using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
+                return reader.ReadToEnd();
+            }
+
+            Holder? holder = JsonSerializer.Deserialize<Holder>("{\"dict\":{\"a\":\"aGVsbG8=\"},\"matrix\":[[\"d29ybGQ=\"]],\"nested\":[{\"x\":[\"IQ==\"]}]}");
+            Console.WriteLine(ReadStream(holder!.Dict!["a"]));
+            Console.WriteLine(ReadStream(holder.Matrix![0][0]));
+            Console.WriteLine(ReadStream(holder.Nested![0]["x"][0]));
+            Console.WriteLine(JsonSerializer.Serialize(holder));
+            """, implicitUsings: false, treatWarningsAsErrors: true);
+
+        Assert.Equal("hello", lines[^4]);
+        Assert.Equal("world", lines[^3]);
+        Assert.Equal("!", lines[^2]);
+        Assert.Equal("{\"dict\":{\"a\":\"aGVsbG8=\"},\"matrix\":[[\"d29ybGQ=\"]],\"nested\":[{\"x\":[\"IQ==\"]}]}", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_BinaryStreamMutableCollections_RoundTripsWithSystemTextJsonDefaults()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Holder": {
+                                        "type": "object",
+                                        "properties": {
+                                            "files": {
+                                                "type": "array",
+                                                "items": { "type": "string", "format": "binary" }
+                                            },
+                                            "lookup": {
+                                                "type": "object",
+                                                "additionalProperties": { "type": "string", "format": "binary" }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels",
+            UseImmutableArrays = false,
+            UseImmutableDictionaries = false
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public global::System.Collections.Generic.List<global::System.IO.Stream>? Files { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.Dictionary<string, global::System.IO.Stream>? Lookup { get; init; }", generatedCode, StringComparison.Ordinal);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System;
+            using System.IO;
+            using System.Text;
+            using System.Text.Json;
+            using GeneratedModels;
+
+            static string ReadStream(Stream stream)
+            {
+                using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
+                return reader.ReadToEnd();
+            }
+
+            Holder? holder = JsonSerializer.Deserialize<Holder>("{\"files\":[\"aGVsbG8=\"],\"lookup\":{\"key\":\"d29ybGQ=\"}}");
+            Console.WriteLine(ReadStream(holder!.Files![0]));
+            Console.WriteLine(ReadStream(holder.Lookup!["key"]));
+            Console.WriteLine(JsonSerializer.Serialize(holder));
+            """, implicitUsings: false, treatWarningsAsErrors: true);
+
+        Assert.Equal("hello", lines[^3]);
+        Assert.Equal("world", lines[^2]);
+        Assert.Equal("{\"files\":[\"aGVsbG8=\"],\"lookup\":{\"key\":\"d29ybGQ=\"}}", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_BinaryStreamInlineAliasArray_RoundTripsWithSystemTextJsonDefaults()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "FileContent": {
+                                        "type": "string",
+                                        "format": "binary"
+                                    },
+                                    "Holder": {
+                                        "type": "object",
+                                        "properties": {
+                                            "files": {
+                                                "type": "array",
+                                                "items": { "$ref": "#/components/schemas/FileContent" }
+                                            },
+                                            "direct": { "$ref": "#/components/schemas/FileContent" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels",
+            InlinePrimitiveTypeAliases = true
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.DoesNotContain("record struct FileContent", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyList<global::System.IO.Stream>? Files { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonConverter(typeof(OpenApiGeneratedBinaryStreamJsonConverter))]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonConverter(typeof(OpenApiGeneratedBinaryStreamCollectionJsonConverterFactory))]", generatedCode, StringComparison.Ordinal);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System;
+            using System.IO;
+            using System.Text;
+            using System.Text.Json;
+            using GeneratedModels;
+
+            static string ReadStream(Stream stream)
+            {
+                using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
+                return reader.ReadToEnd();
+            }
+
+            Holder? holder = JsonSerializer.Deserialize<Holder>("{\"files\":[\"aGVsbG8=\"],\"direct\":\"d29ybGQ=\"}");
+            Console.WriteLine(ReadStream(holder!.Files![0]));
+            Console.WriteLine(ReadStream(holder.Direct!));
+            Console.WriteLine(JsonSerializer.Serialize(holder));
+            """, implicitUsings: false, treatWarningsAsErrors: true);
+
+        Assert.Equal("hello", lines[^3]);
+        Assert.Equal("world", lines[^2]);
+        Assert.Equal("{\"files\":[\"aGVsbG8=\"],\"direct\":\"d29ybGQ=\"}", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_BinaryStreamAdditionalProperties_CompilesWithWarningsAsErrors()
+    {
+        const string spec = """
+                        {
+                            "openapi": "3.1.0",
+                            "info": { "title": "t", "version": "1" },
+                            "components": {
+                                "schemas": {
+                                    "Holder": {
+                                        "type": "object",
+                                        "required": ["name"],
+                                        "properties": {
+                                            "name": { "type": "string" }
+                                        },
+                                        "additionalProperties": {
+                                            "type": "array",
+                                            "items": { "type": "string", "format": "binary" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonExtensionData]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonConverter(typeof(OpenApiGeneratedBinaryStreamCollectionJsonConverterFactory))]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyDictionary<string, global::System.Collections.Generic.IReadOnlyList<global::System.IO.Stream>>? AdditionalProperties { get; init; }", generatedCode, StringComparison.Ordinal);
 
         await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
     }
@@ -3617,6 +3924,9 @@ public class CSharpSchemaGeneratorTests
     [Theory]
     [InlineData("IOpenApiGeneratedTypeAlias")]
     [InlineData("OpenApiGeneratedBinaryStreamJsonConverter")]
+    [InlineData("OpenApiGeneratedBinaryStreamCollectionJsonConverterFactory")]
+    [InlineData("OpenApiGeneratedBinaryStreamListJsonConverter")]
+    [InlineData("OpenApiGeneratedBinaryStreamDictionaryJsonConverter")]
     [InlineData("OpenApiGeneratedTypeAliasJsonConverter")]
     [InlineData("OpenApiGeneratedBinaryStreamTypeAliasJsonConverter")]
     public async Task Generate_FromText_SchemaNameMatchingGeneratedHelper_CompilesWithWarningsAsErrors(string helperName)

@@ -418,6 +418,160 @@ public class TypeResolverTests
     }
 
     [Fact]
+    public void ContainsBinaryStream_ArrayItems_ReturnsTrue()
+    {
+        TypeResolver resolver = CreateResolver();
+        var schema = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Array,
+            Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+        };
+
+        Assert.True(resolver.ContainsBinaryStream(schema));
+    }
+
+    [Fact]
+    public void ContainsBinaryStream_DictionaryAdditionalProperties_ReturnsTrue()
+    {
+        TypeResolver resolver = CreateResolver();
+        var schema = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            AdditionalProperties = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+        };
+
+        Assert.True(resolver.ContainsBinaryStream(schema));
+    }
+
+    [Fact]
+    public void ContainsBinaryStream_NestedCollections_ReturnsTrue()
+    {
+        TypeResolver resolver = CreateResolver();
+        var schema = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Array,
+            Items = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                AdditionalProperties = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Array,
+                    Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+                }
+            }
+        };
+
+        Assert.True(resolver.ContainsBinaryStream(schema));
+    }
+
+    [Fact]
+    public void ContainsBinaryStream_InlineAliasReference_ReturnsTrue()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["FileContent"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" },
+            ["Holder"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["files"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchemaReference("FileContent")
+                    }
+                }
+            }
+        };
+        TypeResolver resolver = CreateResolver(new GeneratorOptions { InlinePrimitiveTypeAliases = true }, schemas);
+
+        Assert.True(resolver.ContainsBinaryStream(schemas["Holder"]));
+        Assert.True(resolver.ContainsBinaryStream(schemas["Holder"].Properties!["files"]));
+    }
+
+    [Fact]
+    public void ContainsBinaryStream_RecursiveReferenceCycle_Terminates()
+    {
+        var node = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Properties = new Dictionary<string, IOpenApiSchema>()
+        };
+        node.Properties["next"] = new OpenApiSchemaReference("Node");
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Node"] = node
+        };
+        TypeResolver resolver = CreateResolver(schemas: schemas);
+
+        Assert.False(resolver.ContainsBinaryStream(node));
+        Assert.False(resolver.ContainsBinaryStream(new OpenApiSchemaReference("Node")));
+    }
+
+    [Fact]
+    public void ContainsBinaryStream_RecursiveReferenceCycleWithBinary_ReturnsTrue()
+    {
+        var node = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Properties = new Dictionary<string, IOpenApiSchema>()
+        };
+        node.Properties["next"] = new OpenApiSchemaReference("Node");
+        node.Properties["files"] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Array,
+            Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+        };
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Node"] = node
+        };
+        TypeResolver resolver = CreateResolver(schemas: schemas);
+
+        Assert.True(resolver.ContainsBinaryStream(node));
+    }
+
+    [Fact]
+    public void RequiresBinaryStreamCollectionConverter_NestedStreamShapes_ReturnsTrue()
+    {
+        TypeResolver resolver = CreateResolver();
+        var arraySchema = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Array,
+            Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+        };
+        var dictionarySchema = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            AdditionalProperties = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+        };
+        var directStreamSchema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" };
+
+        Assert.True(resolver.RequiresBinaryStreamCollectionConverter(arraySchema));
+        Assert.True(resolver.RequiresBinaryStreamCollectionConverter(dictionarySchema));
+        Assert.False(resolver.RequiresBinaryStreamCollectionConverter(directStreamSchema));
+    }
+
+    [Fact]
+    public void RequiresBinaryStreamCollectionConverter_InlineAliasArray_RespectsInlineOption()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["FileContent"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+        };
+        var arraySchema = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Array,
+            Items = new OpenApiSchemaReference("FileContent")
+        };
+        TypeResolver inlineResolver = CreateResolver(new GeneratorOptions { InlinePrimitiveTypeAliases = true }, schemas);
+        TypeResolver wrapperResolver = CreateResolver(new GeneratorOptions(), schemas);
+
+        Assert.True(inlineResolver.RequiresBinaryStreamCollectionConverter(arraySchema));
+        Assert.False(wrapperResolver.RequiresBinaryStreamCollectionConverter(arraySchema));
+    }
+
+    [Fact]
     public void IsTypeAlias_ObjectWithProperties_ReturnsFalse()
     {
         var schema = new OpenApiSchema

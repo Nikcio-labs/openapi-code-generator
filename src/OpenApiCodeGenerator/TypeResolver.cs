@@ -62,6 +62,125 @@ internal class TypeResolver
         return string.Equals(underlyingType, FrameworkTypeNames.Stream, StringComparison.Ordinal);
     }
 
+    public bool RequiresBinaryStreamCollectionConverter(IOpenApiSchema schema)
+    {
+        string underlyingType = ResolveUnderlyingType(schema).TrimEnd('?');
+        if (string.Equals(underlyingType, "Stream", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return ContainsStreamTypeToken(underlyingType);
+    }
+
+    public bool ContainsBinaryStream(IOpenApiSchema schema)
+    {
+        var visitedSchemas = new HashSet<IOpenApiSchema>(ReferenceEqualityComparer.Instance);
+        var visitedReferences = new HashSet<string>(StringComparer.Ordinal);
+        return ContainsBinaryStreamCore(schema, visitedSchemas, visitedReferences);
+    }
+
+    private bool ContainsBinaryStreamCore(
+        IOpenApiSchema schema,
+        HashSet<IOpenApiSchema> visitedSchemas,
+        HashSet<string> visitedReferences)
+    {
+        if (schema is OpenApiSchemaReference schemaRef)
+        {
+            string? referenceId = schemaRef.Reference?.Id;
+            if (string.IsNullOrEmpty(referenceId) || !visitedReferences.Add(referenceId))
+            {
+                return false;
+            }
+
+            return _allSchemas.TryGetValue(referenceId, out IOpenApiSchema? referencedSchema)
+                && ContainsBinaryStreamCore(referencedSchema, visitedSchemas, visitedReferences);
+        }
+
+        if (!visitedSchemas.Add(schema))
+        {
+            return false;
+        }
+
+        if (SchemaClassifier.GetBaseType(schema) is JsonSchemaType.String &&
+            string.Equals(schema.Format, "binary", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (schema.AllOf is { Count: > 0 } &&
+            schema.AllOf.Any(child => ContainsBinaryStreamCore(child, visitedSchemas, visitedReferences)))
+        {
+            return true;
+        }
+
+        if (schema.OneOf is { Count: > 0 } &&
+            schema.OneOf.Any(child => ContainsBinaryStreamCore(child, visitedSchemas, visitedReferences)))
+        {
+            return true;
+        }
+
+        if (schema.AnyOf is { Count: > 0 } &&
+            schema.AnyOf.Any(child => ContainsBinaryStreamCore(child, visitedSchemas, visitedReferences)))
+        {
+            return true;
+        }
+
+        if (schema.Items is { } items && ContainsBinaryStreamCore(items, visitedSchemas, visitedReferences))
+        {
+            return true;
+        }
+
+        if (schema.AdditionalProperties is { } additionalProperties &&
+            ContainsBinaryStreamCore(additionalProperties, visitedSchemas, visitedReferences))
+        {
+            return true;
+        }
+
+        if (schema.Properties is { Count: > 0 })
+        {
+            foreach (IOpenApiSchema propertySchema in schema.Properties.Values)
+            {
+                if (ContainsBinaryStreamCore(propertySchema, visitedSchemas, visitedReferences))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsStreamTypeToken(string typeName)
+    {
+        if (!typeName.Contains('<', StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        const string token = "Stream";
+        int index = 0;
+        while ((index = typeName.IndexOf(token, index, StringComparison.Ordinal)) >= 0)
+        {
+            bool startBoundary = index == 0 || !IsIdentifierCharacter(typeName[index - 1]);
+            int end = index + token.Length;
+            bool endBoundary = end == typeName.Length || !IsIdentifierCharacter(typeName[end]);
+            if (startBoundary && endBoundary)
+            {
+                return true;
+            }
+
+            index = end;
+        }
+
+        return false;
+    }
+
+    private static bool IsIdentifierCharacter(char value)
+    {
+        return char.IsLetterOrDigit(value) || value == '_';
+    }
+
     private string ResolveCore(IOpenApiSchema schema, bool nullable)
     {
         if (schema is OpenApiSchemaReference schemaRef)

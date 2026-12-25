@@ -7,6 +7,9 @@ internal static class GeneratedIdentifiers
 {
     public const string TypeAliasInterface = "IOpenApiGeneratedTypeAlias";
     public const string BinaryStreamJsonConverter = "OpenApiGeneratedBinaryStreamJsonConverter";
+    public const string BinaryStreamCollectionJsonConverterFactory = "OpenApiGeneratedBinaryStreamCollectionJsonConverterFactory";
+    public const string BinaryStreamListJsonConverter = "OpenApiGeneratedBinaryStreamListJsonConverter";
+    public const string BinaryStreamDictionaryJsonConverter = "OpenApiGeneratedBinaryStreamDictionaryJsonConverter";
     public const string TypeAliasJsonConverter = "OpenApiGeneratedTypeAliasJsonConverter";
     public const string BinaryStreamTypeAliasJsonConverter = "OpenApiGeneratedBinaryStreamTypeAliasJsonConverter";
 
@@ -14,6 +17,9 @@ internal static class GeneratedIdentifiers
     {
         TypeAliasInterface,
         BinaryStreamJsonConverter,
+        BinaryStreamCollectionJsonConverterFactory,
+        BinaryStreamListJsonConverter,
+        BinaryStreamDictionaryJsonConverter,
         TypeAliasJsonConverter,
         BinaryStreamTypeAliasJsonConverter,
     };
