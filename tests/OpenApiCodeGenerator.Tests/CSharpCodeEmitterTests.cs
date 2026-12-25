@@ -50,9 +50,9 @@ public class CSharpCodeEmitterTests
 
         Assert.Contains("public int? Age { get; init; }", result, StringComparison.Ordinal);
 
-        Assert.Contains("[JsonPropertyName(\"name\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonPropertyName(\"email\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonPropertyName(\"age\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPropertyName(\"name\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPropertyName(\"email\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPropertyName(\"age\")]", result, StringComparison.Ordinal);
 
         Assert.Contains("/// <summary>", result, StringComparison.Ordinal);
         Assert.Contains("/// A user", result, StringComparison.Ordinal);
@@ -113,8 +113,8 @@ public class CSharpCodeEmitterTests
 
         Assert.Contains("public string? FirstName { get; init; }", result, StringComparison.Ordinal);
         Assert.Contains("public string? Email { get; init; }", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("[JsonPropertyName(\"firstName\")]", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("[JsonPropertyName(\"email\")]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Text.Json.Serialization.JsonPropertyName(\"firstName\")]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Text.Json.Serialization.JsonPropertyName(\"email\")]", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -138,10 +138,10 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("public required DateTimeOffset CreatedAt { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("public required DateOnly Date { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("public required Guid Id { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("public Uri? OptionalUri { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.DateTimeOffset CreatedAt { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.DateOnly Date { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.Guid Id { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Uri? OptionalUri { get; init; }", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -171,8 +171,8 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("public required IReadOnlyList<string> Items { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("public IReadOnlyList<int>? Numbers { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.Collections.Generic.IReadOnlyList<string> Items { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyList<int>? Numbers { get; init; }", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -279,15 +279,15 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public enum Status", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonConverter(typeof(JsonStringEnumConverter<Status>))]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonConverter(typeof(global::System.Text.Json.Serialization.JsonStringEnumConverter<Status>))]", result, StringComparison.Ordinal);
         Assert.Contains("Active", result, StringComparison.Ordinal);
         Assert.Contains("Inactive", result, StringComparison.Ordinal);
         Assert.Contains("Banned", result, StringComparison.Ordinal);
 
-        Assert.Contains("[JsonStringEnumMemberName(\"active\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonStringEnumMemberName(\"inactive\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonStringEnumMemberName(\"banned\")]", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("[JsonPropertyName(\"active\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonStringEnumMemberName(\"active\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonStringEnumMemberName(\"inactive\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonStringEnumMemberName(\"banned\")]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Text.Json.Serialization.JsonPropertyName(\"active\")]", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -316,8 +316,8 @@ public class CSharpCodeEmitterTests
         Assert.Contains("Unknown,", result, StringComparison.Ordinal);
 
         Assert.Contains("Unknown2", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonStringEnumMemberName(\"unknown\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonStringEnumMemberName(\"\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonStringEnumMemberName(\"unknown\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonStringEnumMemberName(\"\")]", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -494,15 +494,15 @@ public class CSharpCodeEmitterTests
         Assert.Contains("public partial record Entry", result, StringComparison.Ordinal);
 
         Assert.Contains("public enum Status", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonConverter(typeof(JsonStringEnumConverter<Status>))]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonConverter(typeof(global::System.Text.Json.Serialization.JsonStringEnumConverter<Status>))]", result, StringComparison.Ordinal);
         Assert.Contains("Active", result, StringComparison.Ordinal);
         Assert.Contains("Inactive", result, StringComparison.Ordinal);
         Assert.Contains("Banned", result, StringComparison.Ordinal);
 
-        Assert.Contains("[JsonStringEnumMemberName(\"active\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonStringEnumMemberName(\"inactive\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonStringEnumMemberName(\"banned\")]", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("[JsonPropertyName(\"active\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonStringEnumMemberName(\"active\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonStringEnumMemberName(\"inactive\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonStringEnumMemberName(\"banned\")]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Text.Json.Serialization.JsonPropertyName(\"active\")]", result, StringComparison.Ordinal);
     }
 
     #endregion
@@ -597,9 +597,9 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public abstract partial record Shape", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Circle), \"circle\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonPolymorphic(TypeDiscriminatorPropertyName = \"shapeType\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Circle), \"circle\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPolymorphic(TypeDiscriminatorPropertyName = \"shapeType\")]", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -636,9 +636,9 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[JsonDerivedType(typeof(Circle), \"circle\\\"kind\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\\\"Name\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Circle), \"circle\\\"kind\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\\\"Name\")]", result, StringComparison.Ordinal);
         Assert.DoesNotContain("\"circle\"kind\"", result, StringComparison.Ordinal);
         Assert.DoesNotContain("\"kind\"Name\"", result, StringComparison.Ordinal);
     }
@@ -677,9 +677,9 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[JsonDerivedType(typeof(Circle), \"circle\\\\kind\\nnew\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\\\\Name\\nLine\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Circle), \"circle\\\\kind\\nnew\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Rectangle), \"rectangle\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPolymorphic(TypeDiscriminatorPropertyName = \"kind\\\\Name\\nLine\")]", result, StringComparison.Ordinal);
         Assert.DoesNotContain("circle\\kind\nnew", result, StringComparison.Ordinal);
         Assert.DoesNotContain("kind\\Name\nLine", result, StringComparison.Ordinal);
     }
@@ -738,8 +738,8 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[JsonDerivedType(typeof(AlphaOne), \"Alpha\\\"One\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(BetaTwoLine), \"Beta\\\\Two\\nLine\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(AlphaOne), \"Alpha\\\"One\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(BetaTwoLine), \"Beta\\\\Two\\nLine\")]", result, StringComparison.Ordinal);
         Assert.DoesNotContain("\"Alpha\"One\"", result, StringComparison.Ordinal);
         Assert.DoesNotContain("Beta\\Two\nLine", result, StringComparison.Ordinal);
     }
@@ -763,9 +763,9 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[JsonConverter(typeof(OpenApiGeneratedTypeAliasJsonConverter<ObjectId, Guid>))]", result, StringComparison.Ordinal);
-        Assert.Contains("public readonly partial record struct ObjectId(Guid Value) : IOpenApiGeneratedTypeAlias<ObjectId, Guid>", result, StringComparison.Ordinal);
-        Assert.Contains("public static ObjectId Create(Guid value) => new(value);", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonConverter(typeof(OpenApiGeneratedTypeAliasJsonConverter<ObjectId, global::System.Guid>))]", result, StringComparison.Ordinal);
+        Assert.Contains("public readonly partial record struct ObjectId(global::System.Guid Value) : IOpenApiGeneratedTypeAlias<ObjectId, global::System.Guid>", result, StringComparison.Ordinal);
+        Assert.Contains("public static ObjectId Create(global::System.Guid value) => new(value);", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -784,7 +784,7 @@ public class CSharpCodeEmitterTests
 
         Assert.Contains("using System.Text.Json;", result, StringComparison.Ordinal);
         Assert.Contains("file interface IOpenApiGeneratedTypeAlias<TSelf, TValue>", result, StringComparison.Ordinal);
-        Assert.Contains("file sealed class OpenApiGeneratedTypeAliasJsonConverter<TAlias, TValue> : JsonConverter<TAlias>", result, StringComparison.Ordinal);
+        Assert.Contains("file sealed class OpenApiGeneratedTypeAliasJsonConverter<TAlias, TValue> : global::System.Text.Json.Serialization.JsonConverter<TAlias>", result, StringComparison.Ordinal);
         Assert.Contains("where TAlias : struct, IOpenApiGeneratedTypeAlias<TAlias, TValue>", result, StringComparison.Ordinal);
     }
 
@@ -804,11 +804,11 @@ public class CSharpCodeEmitterTests
 
         Assert.Contains("using System;", result, StringComparison.Ordinal);
         Assert.Contains("using System.IO;", result, StringComparison.Ordinal);
-        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<TAlias, TValue> : JsonConverter<TAlias>", result, StringComparison.Ordinal);
+        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<TAlias, TValue> : global::System.Text.Json.Serialization.JsonConverter<TAlias>", result, StringComparison.Ordinal);
         Assert.Contains("where TAlias : struct, IOpenApiGeneratedTypeAlias<TAlias, TValue>", result, StringComparison.Ordinal);
-        Assert.Contains("where TValue : Stream?", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonConverter(typeof(OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<FileContent, Stream>))]", result, StringComparison.Ordinal);
-        Assert.Contains("public readonly partial record struct FileContent(Stream Value) : IOpenApiGeneratedTypeAlias<FileContent, Stream>", result, StringComparison.Ordinal);
+        Assert.Contains("where TValue : global::System.IO.Stream?", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonConverter(typeof(OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<FileContent, global::System.IO.Stream>))]", result, StringComparison.Ordinal);
+        Assert.Contains("public readonly partial record struct FileContent(global::System.IO.Stream Value) : IOpenApiGeneratedTypeAlias<FileContent, global::System.IO.Stream>", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -825,11 +825,11 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<TAlias, TValue> : JsonConverter<TAlias>", result, StringComparison.Ordinal);
+        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<TAlias, TValue> : global::System.Text.Json.Serialization.JsonConverter<TAlias>", result, StringComparison.Ordinal);
         Assert.Contains("where TAlias : struct, IOpenApiGeneratedTypeAlias<TAlias, TValue>", result, StringComparison.Ordinal);
-        Assert.Contains("where TValue : Stream?", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonConverter(typeof(OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<NullableFileContent, Stream?>))]", result, StringComparison.Ordinal);
-        Assert.Contains("public readonly partial record struct NullableFileContent(Stream? Value) : IOpenApiGeneratedTypeAlias<NullableFileContent, Stream?>", result, StringComparison.Ordinal);
+        Assert.Contains("where TValue : global::System.IO.Stream?", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonConverter(typeof(OpenApiGeneratedBinaryStreamTypeAliasJsonConverter<NullableFileContent, global::System.IO.Stream?>))]", result, StringComparison.Ordinal);
+        Assert.Contains("public readonly partial record struct NullableFileContent(global::System.IO.Stream? Value) : IOpenApiGeneratedTypeAlias<NullableFileContent, global::System.IO.Stream?>", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -857,9 +857,9 @@ public class CSharpCodeEmitterTests
         Assert.Contains("using System.Text.Json;", result, StringComparison.Ordinal);
         Assert.Contains("using System;", result, StringComparison.Ordinal);
         Assert.Contains("using System.IO;", result, StringComparison.Ordinal);
-        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamJsonConverter : JsonConverter<Stream>", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonConverter(typeof(OpenApiGeneratedBinaryStreamJsonConverter))]", result, StringComparison.Ordinal);
-        Assert.Contains("public required Stream Content { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("file sealed class OpenApiGeneratedBinaryStreamJsonConverter : global::System.Text.Json.Serialization.JsonConverter<global::System.IO.Stream>", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonConverter(typeof(OpenApiGeneratedBinaryStreamJsonConverter))]", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.IO.Stream Content { get; init; }", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -883,7 +883,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("if (reader.TokenType == JsonTokenType.Null)", result, StringComparison.Ordinal);
+        Assert.Contains("if (reader.TokenType == global::System.Text.Json.JsonTokenType.Null)", result, StringComparison.Ordinal);
         Assert.Contains("return null;", result, StringComparison.Ordinal);
         Assert.Contains("if (value is null)", result, StringComparison.Ordinal);
         Assert.Contains("writer.WriteNullValue();", result, StringComparison.Ordinal);
@@ -917,9 +917,9 @@ public class CSharpCodeEmitterTests
             InlinePrimitiveTypeAliases = true
         });
 
-        Assert.DoesNotContain("public record struct AlertCreatedAt(DateTimeOffset Value)", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public record struct AlertCreatedAt(global::System.DateTimeOffset Value)", result, StringComparison.Ordinal);
         Assert.DoesNotContain("IOpenApiGeneratedTypeAlias<", result, StringComparison.Ordinal);
-        Assert.Contains("public required DateTimeOffset CreatedAt { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.DateTimeOffset CreatedAt { get; init; }", result, StringComparison.Ordinal);
     }
 
     #endregion
@@ -981,7 +981,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas, options);
 
-        Assert.Contains("#pragma warning disable CA1041, CS0612, CS0618, CS8019, CS9042", result, StringComparison.Ordinal);
+        Assert.Contains("#pragma warning disable CA1041, CA1711, CA1720, CS0612, CS0618, CS8019, CS9042", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1224,10 +1224,10 @@ public class CSharpCodeEmitterTests
         Assert.Contains("public string? Name { get; init; }", result, StringComparison.Ordinal);
 
         Assert.Contains("public string? Id { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonPropertyName(\"id\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPropertyName(\"id\")]", result, StringComparison.Ordinal);
 
         Assert.Contains("public string? UnderscoreId { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonPropertyName(\"_id\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPropertyName(\"_id\")]", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1250,13 +1250,13 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public string? Name { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonPropertyName(\"Name\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPropertyName(\"Name\")]", result, StringComparison.Ordinal);
 
         Assert.Contains("public string? UnderscoreName { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonPropertyName(\"_name\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPropertyName(\"_name\")]", result, StringComparison.Ordinal);
 
         Assert.Contains("public string? NameLowercase { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonPropertyName(\"name\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPropertyName(\"name\")]", result, StringComparison.Ordinal);
     }
 
     #endregion
@@ -1330,7 +1330,7 @@ public class CSharpCodeEmitterTests
 
         Assert.Contains("public partial record Flexible", result, StringComparison.Ordinal);
         Assert.Contains("public required string Name { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonExtensionData]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonExtensionData]", result, StringComparison.Ordinal);
         Assert.Contains("AdditionalProperties", result, StringComparison.Ordinal);
     }
 
@@ -1361,8 +1361,8 @@ public class CSharpCodeEmitterTests
 
         Assert.Contains("public partial record Composed", result, StringComparison.Ordinal);
         Assert.Contains("public required string Known { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonExtensionData]", result, StringComparison.Ordinal);
-        Assert.Contains("public IReadOnlyDictionary<string, int>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonExtensionData]", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyDictionary<string, int>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1392,8 +1392,8 @@ public class CSharpCodeEmitterTests
 
         Assert.Contains("public partial record Composed", result, StringComparison.Ordinal);
         Assert.Contains("public required string Known { get; init; }", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonExtensionData]", result, StringComparison.Ordinal);
-        Assert.Contains("public IReadOnlyDictionary<string, int>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonExtensionData]", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyDictionary<string, int>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1423,8 +1423,8 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public partial record Composed : Base", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonExtensionData]", result, StringComparison.Ordinal);
-        Assert.Contains("public IReadOnlyDictionary<string, int>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonExtensionData]", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyDictionary<string, int>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
     }
 
     #endregion
@@ -1817,8 +1817,8 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public partial record RepositoryWebhooks", result, StringComparison.Ordinal);
-        Assert.Contains("public required IReadOnlyList<RepositoryWebhooks> Webhooks { get; init; }", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("IReadOnlyList<object>", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.Collections.Generic.IReadOnlyList<RepositoryWebhooks> Webhooks { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("global::System.Collections.Generic.IReadOnlyList<object>", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1962,7 +1962,7 @@ public class CSharpCodeEmitterTests
         Assert.Contains("public partial record WebhookConfig", result, StringComparison.Ordinal);
         Assert.Contains("public required WebhookConfig Config { get; init; }", result, StringComparison.Ordinal);
 
-        Assert.Contains("[JsonExtensionData]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonExtensionData]", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -2074,8 +2074,8 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public partial record WebhookEvents", result, StringComparison.Ordinal);
-        Assert.Contains("public required IReadOnlyDictionary<string, WebhookEvents> Events { get; init; }", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("IReadOnlyDictionary<string, object>", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.Collections.Generic.IReadOnlyDictionary<string, WebhookEvents> Events { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("global::System.Collections.Generic.IReadOnlyDictionary<string, object>", result, StringComparison.Ordinal);
     }
 
     #endregion
@@ -2163,8 +2163,8 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public abstract partial record IntegrationOwner", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(SimpleUser), \"SimpleUser\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Enterprise), \"Enterprise\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(SimpleUser), \"SimpleUser\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Enterprise), \"Enterprise\")]", result, StringComparison.Ordinal);
         Assert.Contains("public required IntegrationOwner Owner { get; init; }", result, StringComparison.Ordinal);
         Assert.DoesNotContain("public required object Owner", result, StringComparison.Ordinal);
     }
@@ -2211,8 +2211,8 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public abstract partial record DeploymentReviewer", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(User), \"User\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Team), \"Team\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(User), \"User\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Team), \"Team\")]", result, StringComparison.Ordinal);
         Assert.Contains("public required DeploymentReviewer Reviewer { get; init; }", result, StringComparison.Ordinal);
     }
 
@@ -2262,8 +2262,8 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public abstract partial record EventReviewers", result, StringComparison.Ordinal);
-        Assert.Contains("public required IReadOnlyList<EventReviewers> Reviewers { get; init; }", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("IReadOnlyList<object>", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.Collections.Generic.IReadOnlyList<EventReviewers> Reviewers { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("global::System.Collections.Generic.IReadOnlyList<object>", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -2315,7 +2315,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("public required IReadOnlyDictionary<string, object?> Payload { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public required global::System.Collections.Generic.IReadOnlyDictionary<string, object?> Payload { get; init; }", result, StringComparison.Ordinal);
         Assert.DoesNotContain("public required object Payload", result, StringComparison.Ordinal);
     }
 
@@ -2471,8 +2471,8 @@ public class CSharpCodeEmitterTests
 
         Assert.Contains("public abstract partial record DeploymentReviewer", result, StringComparison.Ordinal);
 
-        Assert.Contains("[JsonDerivedType(typeof(User), \"User\")]", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonDerivedType(typeof(Team), \"Team\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(User), \"User\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonDerivedType(typeof(Team), \"Team\")]", result, StringComparison.Ordinal);
 
         Assert.Contains("public required DeploymentReviewer Reviewer { get; init; }", result, StringComparison.Ordinal);
     }
@@ -3118,7 +3118,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("public IReadOnlyList<string> Tags { get; init; } = [];", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyList<string> Tags { get; init; } = [];", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3143,7 +3143,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("public IReadOnlyList<string> Tags { get; init; } = [\"alpha\", \"beta\"];", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyList<string> Tags { get; init; } = [\"alpha\", \"beta\"];", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3191,9 +3191,9 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("public IReadOnlyList<decimal> Scores { get; init; } = [1.5m, 2.25m];", result, StringComparison.Ordinal);
-        Assert.Contains("public IReadOnlyList<LogLevel> Levels { get; init; } = [TestModels.LogLevel.Info, TestModels.LogLevel.Warn];", result, StringComparison.Ordinal);
-        Assert.Contains("public IReadOnlyList<long> Ids { get; init; } = [1024L];", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyList<decimal> Scores { get; init; } = [1.5m, 2.25m];", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyList<LogLevel> Levels { get; init; } = [TestModels.LogLevel.Info, TestModels.LogLevel.Warn];", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyList<long> Ids { get; init; } = [1024L];", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3224,7 +3224,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("public IReadOnlyList<IReadOnlyList<int>> Grid { get; init; } = [[1, 2], [3]];", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyList<global::System.Collections.Generic.IReadOnlyList<int>> Grid { get; init; } = [[1, 2], [3]];", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3256,7 +3256,7 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.DoesNotContain("Values { get; init; } =", result, StringComparison.Ordinal);
-        Assert.Contains("public IReadOnlyList<TimeSpan> Durations { get; init; } = [global::System.Xml.XmlConvert.ToTimeSpan(\"PT1M\")];", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyList<global::System.TimeSpan> Durations { get; init; } = [global::System.Xml.XmlConvert.ToTimeSpan(\"PT1M\")];", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3390,10 +3390,10 @@ public class CSharpCodeEmitterTests
         Assert.Contains("public bool Enabled { get; init; } = default!;", result, StringComparison.Ordinal);
         Assert.Contains("public double Ratio { get; init; } = default!;", result, StringComparison.Ordinal);
         Assert.Contains("public Mode Mode { get; init; } = default!;", result, StringComparison.Ordinal);
-        Assert.Contains("public DateTimeOffset CreatedAt { get; init; } = default!;", result, StringComparison.Ordinal);
-        Assert.Contains("public DateOnly Date { get; init; } = default!;", result, StringComparison.Ordinal);
-        Assert.Contains("public TimeOnly Time { get; init; } = default!;", result, StringComparison.Ordinal);
-        Assert.Contains("public Guid Id { get; init; } = default!;", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.DateTimeOffset CreatedAt { get; init; } = default!;", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.DateOnly Date { get; init; } = default!;", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.TimeOnly Time { get; init; } = default!;", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Guid Id { get; init; } = default!;", result, StringComparison.Ordinal);
         Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
     }
 
@@ -3419,8 +3419,8 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("DateTimeOffset.Parse(", result, StringComparison.Ordinal);
-        Assert.Contains("DateTimeStyles.RoundtripKind", result, StringComparison.Ordinal);
+        Assert.Contains("global::System.DateTimeOffset.Parse(", result, StringComparison.Ordinal);
+        Assert.Contains("global::System.Globalization.DateTimeStyles.RoundtripKind", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3445,7 +3445,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("DateOnly.ParseExact(\"2025-06-15\", \"yyyy-MM-dd\", CultureInfo.InvariantCulture)", result, StringComparison.Ordinal);
+        Assert.Contains("global::System.DateOnly.ParseExact(\"2025-06-15\", \"yyyy-MM-dd\", global::System.Globalization.CultureInfo.InvariantCulture)", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3470,7 +3470,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("TimeOnly.Parse(\"12:30:00.0000000\", CultureInfo.InvariantCulture)", result, StringComparison.Ordinal);
+        Assert.Contains("global::System.TimeOnly.Parse(\"12:30:00.0000000\", global::System.Globalization.CultureInfo.InvariantCulture)", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3495,7 +3495,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("Guid.Parse(\"550e8400-e29b-41d4-a716-446655440000\")", result, StringComparison.Ordinal);
+        Assert.Contains("global::System.Guid.Parse(\"550e8400-e29b-41d4-a716-446655440000\")", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3520,7 +3520,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("new Uri(\"https://example.com/\")", result, StringComparison.Ordinal);
+        Assert.Contains("new global::System.Uri(\"https://example.com/\")", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3571,7 +3571,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("public TimeSpan Timeout { get; init; } = global::System.Xml.XmlConvert.ToTimeSpan(\"PT30S\");", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.TimeSpan Timeout { get; init; } = global::System.Xml.XmlConvert.ToTimeSpan(\"PT30S\");", result, StringComparison.Ordinal);
         Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
     }
 
@@ -3597,7 +3597,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("public TimeSpan Retention { get; init; } = global::System.Xml.XmlConvert.ToTimeSpan(\"P1D\");", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.TimeSpan Retention { get; init; } = global::System.Xml.XmlConvert.ToTimeSpan(\"P1D\");", result, StringComparison.Ordinal);
         Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
     }
 
@@ -3623,8 +3623,8 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.Parse(", result, StringComparison.Ordinal);
-        Assert.Contains("DateTimeStyles.RoundtripKind", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.DateTimeOffset CreatedAt { get; init; } = global::System.DateTimeOffset.Parse(", result, StringComparison.Ordinal);
+        Assert.Contains("global::System.Globalization.DateTimeStyles.RoundtripKind", result, StringComparison.Ordinal);
         Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
     }
 
@@ -3650,7 +3650,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("public byte[] Data { get; init; } = Convert.FromBase64String(\"aGVsbG8=\");", result, StringComparison.Ordinal);
+        Assert.Contains("public byte[] Data { get; init; } = global::System.Convert.FromBase64String(\"aGVsbG8=\");", result, StringComparison.Ordinal);
         Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
     }
 
@@ -3702,7 +3702,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("public TimeSpan Timeout { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.TimeSpan Timeout { get; init; }", result, StringComparison.Ordinal);
         Assert.DoesNotContain("Timeout { get; init; } =", result, StringComparison.Ordinal);
         Assert.DoesNotContain("XmlConvert", result, StringComparison.Ordinal);
         Assert.DoesNotContain("= null!;", result, StringComparison.Ordinal);
@@ -3833,7 +3833,7 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public partial record TreeNode", result, StringComparison.Ordinal);
-        Assert.Contains("public IReadOnlyList<TreeNode>? Children { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyList<TreeNode>? Children { get; init; }", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3964,7 +3964,7 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public partial record LinkedList", result, StringComparison.Ordinal);
-        Assert.Contains("public IReadOnlyList<LinkedList>? Next { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.IReadOnlyList<LinkedList>? Next { get; init; }", result, StringComparison.Ordinal);
     }
 
     #endregion
@@ -3992,7 +3992,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[StringLength(100, MinimumLength = 1)]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.StringLength(100, MinimumLength = 1)]", result, StringComparison.Ordinal);
         Assert.Contains("using System.ComponentModel.DataAnnotations;", result, StringComparison.Ordinal);
     }
 
@@ -4017,7 +4017,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[StringLength(50)]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.StringLength(50)]", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -4041,7 +4041,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[MinLength(3)]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.MinLength(3)]", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -4065,7 +4065,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains(@"[RegularExpression(""^[^@]+@[^@]+$"")]", result, StringComparison.Ordinal);
+        Assert.Contains(@"[global::System.ComponentModel.DataAnnotations.RegularExpression(""^[^@]+@[^@]+$"")]", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -4090,7 +4090,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[Range(0d, 999.99d)]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.Range(0d, 999.99d)]", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -4114,7 +4114,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[Range(1d, double.MaxValue)]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.Range(1d, double.MaxValue)]", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -4140,19 +4140,19 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[MinLength(1)]", result, StringComparison.Ordinal);
-        Assert.Contains("[MaxLength(10)]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.MinLength(1)]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.MaxLength(10)]", result, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("date-time", "DateTimeOffset")]
-    [InlineData("date", "DateOnly")]
-    [InlineData("time", "TimeOnly")]
-    [InlineData("duration", "TimeSpan")]
-    [InlineData("uuid", "Guid")]
-    [InlineData("uri", "Uri")]
+    [InlineData("date-time", "global::System.DateTimeOffset")]
+    [InlineData("date", "global::System.DateOnly")]
+    [InlineData("time", "global::System.TimeOnly")]
+    [InlineData("duration", "global::System.TimeSpan")]
+    [InlineData("uuid", "global::System.Guid")]
+    [InlineData("uri", "global::System.Uri")]
     [InlineData("byte", "byte[]")]
-    [InlineData("binary", "Stream")]
+    [InlineData("binary", "global::System.IO.Stream")]
     public void Emit_FormattedStringWithConstraints_DoesNotEmitStringValidationAttributes(string format, string expectedType)
     {
         var schemas = new Dictionary<string, IOpenApiSchema>
@@ -4177,11 +4177,11 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains($"public {expectedType}? Value {{ get; init; }}", result, StringComparison.Ordinal);
-        Assert.Contains("[JsonPropertyName(\"value\")]", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("[StringLength", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("[MinLength", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("[MaxLength", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("[RegularExpression", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPropertyName(\"value\")]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.ComponentModel.DataAnnotations.StringLength", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.ComponentModel.DataAnnotations.MinLength", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.ComponentModel.DataAnnotations.MaxLength", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.ComponentModel.DataAnnotations.RegularExpression", result, StringComparison.Ordinal);
         Assert.DoesNotContain("System.ComponentModel.DataAnnotations", result, StringComparison.Ordinal);
     }
 
@@ -4216,12 +4216,12 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[StringLength(100, MinimumLength = 1)]", result, StringComparison.Ordinal);
-        Assert.Contains(@"[RegularExpression(""^[a-z]+$"")]", result, StringComparison.Ordinal);
-        Assert.Contains("public DateTimeOffset? At { get; init; }", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("[MinLength(10)]", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("[StringLength(40", result, StringComparison.Ordinal);
-        Assert.DoesNotContain(@"[RegularExpression(""^2025-"")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.StringLength(100, MinimumLength = 1)]", result, StringComparison.Ordinal);
+        Assert.Contains(@"[global::System.ComponentModel.DataAnnotations.RegularExpression(""^[a-z]+$"")]", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.DateTimeOffset? At { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.ComponentModel.DataAnnotations.MinLength(10)]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.ComponentModel.DataAnnotations.StringLength(40", result, StringComparison.Ordinal);
+        Assert.DoesNotContain(@"[global::System.ComponentModel.DataAnnotations.RegularExpression(""^2025-"")]", result, StringComparison.Ordinal);
         Assert.Contains("using System.ComponentModel.DataAnnotations;", result, StringComparison.Ordinal);
     }
 
@@ -4250,10 +4250,10 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public Status? Status { get; init; }", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("[StringLength", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("[MinLength", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("[MaxLength", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("[RegularExpression", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.ComponentModel.DataAnnotations.StringLength", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.ComponentModel.DataAnnotations.MinLength", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.ComponentModel.DataAnnotations.MaxLength", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.ComponentModel.DataAnnotations.RegularExpression", result, StringComparison.Ordinal);
         Assert.DoesNotContain("System.ComponentModel.DataAnnotations", result, StringComparison.Ordinal);
     }
 
@@ -4281,7 +4281,7 @@ public class CSharpCodeEmitterTests
         string result = Generate(schemas);
 
         Assert.Contains("public Level? Level { get; init; }", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("[Range", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.ComponentModel.DataAnnotations.Range", result, StringComparison.Ordinal);
         Assert.DoesNotContain("System.ComponentModel.DataAnnotations", result, StringComparison.Ordinal);
     }
 
@@ -4441,7 +4441,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[Obsolete]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Obsolete]", result, StringComparison.Ordinal);
         Assert.Contains("public partial record OldModel", result, StringComparison.Ordinal);
     }
 
@@ -4463,7 +4463,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[Obsolete]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Obsolete]", result, StringComparison.Ordinal);
         Assert.Contains("public string? OldField { get; init; }", result, StringComparison.Ordinal);
     }
 
@@ -4482,7 +4482,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[Obsolete]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Obsolete]", result, StringComparison.Ordinal);
         Assert.Contains("public enum OldStatus", result, StringComparison.Ordinal);
     }
 
@@ -4501,7 +4501,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[Obsolete]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Obsolete]", result, StringComparison.Ordinal);
         Assert.Contains("public readonly partial record struct OldId", result, StringComparison.Ordinal);
     }
 
@@ -4522,7 +4522,7 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.DoesNotContain("[Obsolete]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Obsolete]", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -4548,7 +4548,7 @@ public class CSharpCodeEmitterTests
             EmitObsoleteAttribute = false
         });
 
-        Assert.DoesNotContain("[Obsolete]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Obsolete]", result, StringComparison.Ordinal);
     }
 
     #endregion

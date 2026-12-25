@@ -29,7 +29,7 @@ internal sealed class EnumEmitter
 
         if (isStringEnum)
         {
-            _writer.AppendLine($"[JsonConverter(typeof(JsonStringEnumConverter<{typeName}>))]");
+            _writer.AppendLine($"[{FrameworkTypeNames.JsonConverter}(typeof({FrameworkTypeNames.JsonStringEnumConverter}<{typeName}>))]");
         }
 
         _writer.AppendBlock($"public enum {typeName}{underlyingType}", () =>
@@ -43,7 +43,7 @@ internal sealed class EnumEmitter
 
                 if (isStringEnum)
                 {
-                    _writer.AppendLine($"[JsonStringEnumMemberName(\"{CSharpEscaping.EscapeStringLiteral(member.RawValue)}\")]");
+                    _writer.AppendLine($"[{FrameworkTypeNames.JsonStringEnumMemberName}(\"{CSharpEscaping.EscapeStringLiteral(member.RawValue)}\")]");
                 }
 
                 if (isIntegerEnum && long.TryParse(member.RawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))

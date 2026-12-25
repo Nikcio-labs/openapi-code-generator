@@ -59,7 +59,7 @@ internal class TypeResolver
     public bool IsBinaryStreamPropertyType(IOpenApiSchema schema)
     {
         string underlyingType = ResolveUnderlyingType(schema).TrimEnd('?');
-        return string.Equals(underlyingType, "Stream", StringComparison.Ordinal);
+        return string.Equals(underlyingType, FrameworkTypeNames.Stream, StringComparison.Ordinal);
     }
 
     private string ResolveCore(IOpenApiSchema schema, bool nullable)
@@ -120,32 +120,32 @@ internal class TypeResolver
         string? format = schema.Format;
         if (string.Equals(format, "date-time", StringComparison.OrdinalIgnoreCase))
         {
-            return "DateTimeOffset";
+            return FrameworkTypeNames.DateTimeOffset;
         }
 
         if (string.Equals(format, "date", StringComparison.OrdinalIgnoreCase))
         {
-            return "DateOnly";
+            return FrameworkTypeNames.DateOnly;
         }
 
         if (string.Equals(format, "time", StringComparison.OrdinalIgnoreCase))
         {
-            return "TimeOnly";
+            return FrameworkTypeNames.TimeOnly;
         }
 
         if (string.Equals(format, "duration", StringComparison.OrdinalIgnoreCase))
         {
-            return "TimeSpan";
+            return FrameworkTypeNames.TimeSpan;
         }
 
         if (string.Equals(format, "uuid", StringComparison.OrdinalIgnoreCase))
         {
-            return "Guid";
+            return FrameworkTypeNames.Guid;
         }
 
         if (string.Equals(format, "uri", StringComparison.OrdinalIgnoreCase))
         {
-            return "Uri";
+            return FrameworkTypeNames.Uri;
         }
 
         if (string.Equals(format, "byte", StringComparison.OrdinalIgnoreCase))
@@ -155,7 +155,7 @@ internal class TypeResolver
 
         if (string.Equals(format, "binary", StringComparison.OrdinalIgnoreCase))
         {
-            return "Stream";
+            return FrameworkTypeNames.Stream;
         }
 
         return "string";
@@ -191,7 +191,7 @@ internal class TypeResolver
     private string ResolveArrayType(IOpenApiSchema schema)
     {
         string itemType = schema.Items != null ? ResolveCore(schema.Items, nullable: false) : "object";
-        string collectionType = _options.UseImmutableArrays ? "IReadOnlyList" : "List";
+        string collectionType = _options.UseImmutableArrays ? FrameworkTypeNames.IReadOnlyList : FrameworkTypeNames.List;
         return $"{collectionType}<{itemType}>";
     }
 
@@ -200,7 +200,7 @@ internal class TypeResolver
         if (schema.AdditionalProperties != null && (schema.Properties == null || schema.Properties.Count == 0))
         {
             string valueType = ResolveCore(schema.AdditionalProperties, nullable: false);
-            string dictType = _options.UseImmutableDictionaries ? "IReadOnlyDictionary" : "Dictionary";
+            string dictType = _options.UseImmutableDictionaries ? FrameworkTypeNames.IReadOnlyDictionary : FrameworkTypeNames.Dictionary;
             return $"{dictType}<string, {valueType}>";
         }
 
@@ -214,7 +214,7 @@ internal class TypeResolver
             return "object";
         }
 
-        string emptyDictType = _options.UseImmutableDictionaries ? "IReadOnlyDictionary" : "Dictionary";
+        string emptyDictType = _options.UseImmutableDictionaries ? FrameworkTypeNames.IReadOnlyDictionary : FrameworkTypeNames.Dictionary;
         return $"{emptyDictType}<string, object?>";
     }
 
