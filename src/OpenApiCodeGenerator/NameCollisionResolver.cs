@@ -29,36 +29,64 @@ internal static class NameCollisionResolver
         IEnumerable<string>? reservedNames = null)
     {
         var result = new Dictionary<string, string>();
-        var registry = new NameRegistry();
-        var finalizedRegistry = new NameRegistry(reservedNames);
+        List<string> reserved = reservedNames is null ? [] : [.. reservedNames];
 
         var groups = originalNames
             .Select(name => (Original: name, BaseName: toBaseName(name)))
             .GroupBy(item => item.BaseName)
+            .Select(group => new
+            {
+                BaseName = group.Key,
+                Members = group
+                    .OrderBy(member => NameHelper.NaturalnessScore(member.Original, group.Key))
+                    .ThenBy(member => member.Original, StringComparer.Ordinal)
+                    .ToList(),
+                NaturalName = finalizeName(group.Key),
+            })
+            .OrderBy(group => group.BaseName, StringComparer.Ordinal)
             .ToList();
 
-        foreach (IGrouping<string, (string Original, string BaseName)> group in groups)
+        var registry = new NameRegistry(
+            groups.Select(group => group.BaseName)
+                .Concat(groups.Select(group => group.NaturalName)));
+        var finalizedRegistry = new NameRegistry(reserved);
+        var naturalNames = new Dictionary<string, string>(StringComparer.Ordinal);
+        List<(string BaseName, string NaturalName)> deferredNaturalNames = [];
+
+        foreach (var group in groups)
         {
-            string baseName = group.Key;
-            List<(string Original, string BaseName)> members = [.. group];
-
-            if (members.Count == 1)
+            if (finalizedRegistry.TryReserve(group.NaturalName))
             {
-                result[members[0].Original] = finalizedRegistry.ReserveUniqueName(finalizeName(baseName));
-                registry.TryReserve(baseName);
-                continue;
+                naturalNames[group.BaseName] = group.NaturalName;
             }
-
-            List<(string Original, string BaseName)> sorted = [.. members.OrderBy(member => NameHelper.NaturalnessScore(member.Original, baseName))];
-
-            result[sorted[0].Original] = finalizedRegistry.ReserveUniqueName(finalizeName(baseName));
-            registry.TryReserve(baseName);
-
-            for (int i = 1; i < sorted.Count; i++)
+            else
             {
-                string differentiated = NameHelper.ToDifferentiatedName(sorted[i].Original, baseName, registry.UsedNames);
-                result[sorted[i].Original] = finalizedRegistry.ReserveUniqueName(finalizeName(differentiated));
-                registry.TryReserve(differentiated);
+                deferredNaturalNames.Add((group.BaseName, group.NaturalName));
+            }
+        }
+
+        foreach ((string baseName, string naturalName) in deferredNaturalNames)
+        {
+            naturalNames[baseName] = finalizedRegistry.ReserveUniqueName(naturalName);
+        }
+
+        foreach (var group in groups)
+        {
+            result[group.Members[0].Original] = naturalNames[group.BaseName];
+
+            for (int i = 1; i < group.Members.Count; i++)
+            {
+                string differentiated = NameHelper.ToDifferentiatedName(
+                    group.Members[i].Original,
+                    group.BaseName,
+                    registry.UsedNames);
+
+                if (!registry.TryReserve(differentiated))
+                {
+                    throw new InvalidOperationException($"The differentiated name '{differentiated}' is already reserved.");
+                }
+
+                result[group.Members[i].Original] = finalizedRegistry.ReserveUniqueName(finalizeName(differentiated));
             }
         }
 
