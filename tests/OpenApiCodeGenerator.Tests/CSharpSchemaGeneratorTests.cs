@@ -3435,6 +3435,110 @@ public class CSharpSchemaGeneratorTests
 
     #endregion
 
+    #region Member Name Collisions
+
+    [Fact]
+    public async Task Generate_FromText_RecordAndTypeAliasMemberCollisions_CompileWithWarningsAsErrors()
+    {
+        const string spec = """
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "t", "version": "1" },
+              "components": {
+                "schemas": {
+                  "M": {
+                    "type": "object",
+                    "properties": {
+                      "ToString": { "type": "string" },
+                      "Clone": { "type": "string" },
+                      "EqualityContract": { "type": "string" },
+                      "GetHashCode": { "type": "string" },
+                      "Equals": { "type": "string" },
+                      "PrintMembers": { "type": "string" }
+                    }
+                  },
+                  "Value": { "type": "string" },
+                  "Create": { "type": "string" }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("[JsonPropertyName(\"ToString\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public string? ToStringValue { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"Clone\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public string? CloneValue { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"EqualityContract\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public string? EqualityContractValue { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"GetHashCode\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public string? GetHashCodeValue { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"Equals\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public string? EqualsValue { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"PrintMembers\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public string? PrintMembersValue { get; init; }", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_TypeAliasNamesCollidingWithCSharpMembers_RoundTrip()
+    {
+        const string spec = """
+            {
+              "openapi": "3.0.3",
+              "info": { "title": "Alias collisions", "version": "1" },
+              "components": {
+                "schemas": {
+                  "Value": { "type": "string" },
+                  "Create": { "type": "string" },
+                  "Equals": { "type": "string" },
+                  "GetHashCode": { "type": "string" },
+                  "ToString": { "type": "string" },
+                  "PrintMembers": { "type": "string" }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System.Text.Json;
+            using GeneratedModels;
+
+            Console.WriteLine(JsonSerializer.Serialize(JsonSerializer.Deserialize<Value>("\"value\"")!));
+            Console.WriteLine(JsonSerializer.Serialize(JsonSerializer.Deserialize<Create>("\"create\"")!));
+            Console.WriteLine(JsonSerializer.Serialize(JsonSerializer.Deserialize<Equals>("\"equals\"")!));
+            Console.WriteLine(JsonSerializer.Serialize(JsonSerializer.Deserialize<GetHashCode>("\"hash\"")!));
+            Console.WriteLine(JsonSerializer.Serialize(JsonSerializer.Deserialize<ToString>("\"text\"")!));
+            Console.WriteLine(JsonSerializer.Serialize(JsonSerializer.Deserialize<PrintMembers>("\"members\"")!));
+            """);
+
+        Assert.Equal("\"value\"", lines[^6]);
+        Assert.Equal("\"create\"", lines[^5]);
+        Assert.Equal("\"equals\"", lines[^4]);
+        Assert.Equal("\"hash\"", lines[^3]);
+        Assert.Equal("\"text\"", lines[^2]);
+        Assert.Equal("\"members\"", lines[^1]);
+    }
+
+    #endregion
     #region Deprecated / Obsolete
 
     [Fact]

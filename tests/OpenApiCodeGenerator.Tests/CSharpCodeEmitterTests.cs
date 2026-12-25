@@ -1231,6 +1231,30 @@ public class CSharpCodeEmitterTests
     }
 
     [Fact]
+    public void Emit_RecordPropertyNamedRecordMemberWithExistingValueProperty_DifferentiatesWithoutCollision()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["M"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["ToString"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                    ["ToStringValue"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[JsonPropertyName(\"ToString\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public string? ToStringValuePascalCase { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("[JsonPropertyName(\"ToStringValue\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public string? ToStringValue { get; init; }", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Emit_TripleDuplicatePropertyNames_DifferentiatesMeaningfully()
     {
         var schemas = new Dictionary<string, IOpenApiSchema>
