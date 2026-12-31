@@ -14,11 +14,17 @@ internal static class NameCollisionResolver
             GeneratedIdentifiers.ReservedTypeNames);
     }
 
-    public static Dictionary<string, string> ResolvePropertyNames(IEnumerable<string> propertyNames, string typeName)
+    public static Dictionary<string, string> ResolvePropertyNames(
+        IEnumerable<string> propertyNames,
+        string typeName,
+        IEnumerable<string>? reservedNames = null)
     {
+        IReadOnlySet<string>? reserved = reservedNames is null
+            ? null
+            : new HashSet<string>(reservedNames, StringComparer.Ordinal);
         return Resolve(
             propertyNames,
-            name => NameHelper.ToPropertyName(name, typeName),
+            name => NameHelper.ToPropertyName(name, typeName, reserved),
             name => name);
     }
 

@@ -4125,6 +4125,49 @@ public class CSharpSchemaGeneratorTests
     }
 
     #endregion
+    #region Extension Data Property Collisions
+
+    [Fact]
+    public async Task Generate_FromText_AdditionalPropertiesPropertyAlongsideExtensionData_CompilesWithAndWithoutImplicitUsings()
+    {
+        const string spec = """
+            {
+              "openapi": "3.0.3",
+              "info": { "title": "T", "version": "1" },
+              "components": {
+                "schemas": {
+                  "Flexible": {
+                    "type": "object",
+                    "properties": {
+                      "name": { "type": "string" },
+                      "additionalProperties": { "type": "string" }
+                    },
+                    "additionalProperties": { "type": "string" }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPropertyName(\"additionalProperties\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public string? AdditionalPropertiesValue { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonExtensionData]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.Dictionary<string, global::System.Text.Json.JsonElement>? AdditionalProperties { get; init; }", generatedCode, StringComparison.Ordinal);
+
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    #endregion
+
     #region Deprecated / Obsolete
 
     [Fact]

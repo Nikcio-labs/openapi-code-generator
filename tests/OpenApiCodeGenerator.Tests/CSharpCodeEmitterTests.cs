@@ -1932,6 +1932,55 @@ public class CSharpCodeEmitterTests
         Assert.Contains("public global::System.Collections.Generic.Dictionary<string, global::System.Text.Json.JsonElement>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Emit_RecordWithAdditionalPropertiesPropertyAndExtensionData_DifferentiatesProperty()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Flexible"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["name"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                    ["additionalProperties"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                },
+                AdditionalProperties = new OpenApiSchema { Type = JsonSchemaType.String }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPropertyName(\"additionalProperties\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public string? AdditionalPropertiesValue { get; init; }", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonExtensionData]", result, StringComparison.Ordinal);
+        Assert.Contains("public global::System.Collections.Generic.Dictionary<string, global::System.Text.Json.JsonElement>? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("public string? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_RecordWithAdditionalPropertiesPropertyWithoutExtensionData_PreservesPropertyName()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Control"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["additionalProperties"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[global::System.Text.Json.Serialization.JsonPropertyName(\"additionalProperties\")]", result, StringComparison.Ordinal);
+        Assert.Contains("public string? AdditionalProperties { get; init; }", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("[global::System.Text.Json.Serialization.JsonExtensionData]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("AdditionalPropertiesValue", result, StringComparison.Ordinal);
+    }
+
     #endregion
 
     #region DefaultNonNullable
