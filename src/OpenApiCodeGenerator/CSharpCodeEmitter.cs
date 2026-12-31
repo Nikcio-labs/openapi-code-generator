@@ -36,7 +36,7 @@ internal class CSharpCodeEmitter
             _plan = plan;
             _docComments = new DocCommentEmitter(plan.Options, _writer);
             var validationAttributes = new ValidationAttributeEmitter(plan.Options, _writer);
-            var defaultValues = new DefaultValueFormatter(plan.Options, plan.EnumTypeNames);
+            var defaultValues = new DefaultValueFormatter(plan.Options, plan.EnumTypeNames, plan.EnumMemberNames);
 
             _converters = new ConverterEmitter(_writer);
             _enums = new EnumEmitter(_writer, _docComments);

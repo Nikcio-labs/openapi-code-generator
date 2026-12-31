@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Microsoft.OpenApi;
 
 namespace OpenApiCodeGenerator;
@@ -19,6 +20,10 @@ internal static class GenerationPlanner
         var knownSchemas = new HashSet<IOpenApiSchema>(hoistResult.Schemas.Values, ReferenceEqualityComparer.Instance);
         InlineEnumPlan inlineEnums = InlineEnumResolver.Resolve(hoistResult.Schemas, knownSchemas, hoistResult.TypeNames, options);
         HashSet<string> enumTypeNames = CollectEnumTypeNames(hoistResult.Schemas, inlineEnums.Map, options.ModelPrefix);
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> enumMemberNames = CollectEnumMemberNames(
+            hoistResult.Schemas,
+            hoistResult.TypeNames,
+            inlineEnums);
         FeatureFlags flags = DetectFeatures(options, hoistResult.Schemas, typeResolver, knownSchemas, inlineEnums.Map);
 
         return new GenerationPlan
@@ -28,6 +33,7 @@ internal static class GenerationPlanner
             TypeNames = hoistResult.TypeNames,
             KnownSchemas = knownSchemas,
             EnumTypeNames = enumTypeNames,
+            EnumMemberNames = enumMemberNames,
             InlineEnums = inlineEnums,
             TypeResolver = typeResolver,
             EmitGenericTypeAliasConverters = flags.EmitGenericTypeAliasConverters,
@@ -58,6 +64,29 @@ internal static class GenerationPlanner
         }
 
         return enumTypeNames;
+    }
+
+    private static ReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> CollectEnumMemberNames(
+        IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
+        IReadOnlyDictionary<string, string> typeNames,
+        InlineEnumPlan inlineEnums)
+    {
+        var enumMemberNames = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
+
+        foreach ((string name, IOpenApiSchema schema) in allSchemas)
+        {
+            if (SchemaClassifier.IsEnum(schema))
+            {
+                enumMemberNames[typeNames[name]] = EnumMemberResolver.ResolveLookup(schema);
+            }
+        }
+
+        foreach (InlineEnumDeclaration declaration in inlineEnums.Declarations)
+        {
+            enumMemberNames[declaration.TypeName] = EnumMemberResolver.ResolveLookup(declaration.Schema);
+        }
+
+        return new ReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>(enumMemberNames);
     }
 
     private static FeatureFlags DetectFeatures(

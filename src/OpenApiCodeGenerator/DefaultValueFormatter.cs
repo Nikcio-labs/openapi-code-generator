@@ -11,11 +11,16 @@ internal sealed class DefaultValueFormatter
 {
     private readonly GeneratorOptions _options;
     private readonly IReadOnlySet<string> _enumTypeNames;
+    private readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> _enumMemberNames;
 
-    public DefaultValueFormatter(GeneratorOptions options, IReadOnlySet<string> enumTypeNames)
+    public DefaultValueFormatter(
+        GeneratorOptions options,
+        IReadOnlySet<string> enumTypeNames,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> enumMemberNames)
     {
         _options = options;
         _enumTypeNames = enumTypeNames;
+        _enumMemberNames = enumMemberNames;
     }
 
     public string? Format(IOpenApiSchema schema, string resolvedTypeName)
@@ -121,7 +126,7 @@ internal sealed class DefaultValueFormatter
 
             if (isEnum)
             {
-                string memberName = NameHelper.ToEnumMemberName(stringValue);
+                string memberName = ResolveEnumMemberName(baseTypeName, stringValue);
                 return $"{_options.Namespace}.{baseTypeName}.{memberName}";
             }
 
@@ -340,5 +345,16 @@ internal sealed class DefaultValueFormatter
             || baseTypeName == FrameworkTypeNames.TimeOnly
             || baseTypeName == FrameworkTypeNames.TimeSpan
             || baseTypeName == FrameworkTypeNames.Guid;
+    }
+
+    private string ResolveEnumMemberName(string baseTypeName, string value)
+    {
+        if (_enumMemberNames.TryGetValue(baseTypeName, out IReadOnlyDictionary<string, string>? members)
+            && members.TryGetValue(value, out string? memberName))
+        {
+            return memberName;
+        }
+
+        return NameHelper.ToEnumMemberName(value);
     }
 }
