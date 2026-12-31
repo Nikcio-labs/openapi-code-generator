@@ -9,6 +9,8 @@ internal static class GeneratedIdentifiers
     public const string BinaryStreamJsonConverter = "OpenApiGeneratedBinaryStreamJsonConverter";
     public const string TypeAliasJsonConverter = "OpenApiGeneratedTypeAliasJsonConverter";
     public const string BinaryStreamTypeAliasJsonConverter = "OpenApiGeneratedBinaryStreamTypeAliasJsonConverter";
+    public const string DurationJsonConverter = "OpenApiGeneratedDurationJsonConverter";
+    public const string DurationTypeAliasJsonConverter = "OpenApiGeneratedDurationTypeAliasJsonConverter";
 
     public static IReadOnlySet<string> ReservedTypeNames { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -16,5 +18,7 @@ internal static class GeneratedIdentifiers
         BinaryStreamJsonConverter,
         TypeAliasJsonConverter,
         BinaryStreamTypeAliasJsonConverter,
+        DurationJsonConverter,
+        DurationTypeAliasJsonConverter,
     };
 }

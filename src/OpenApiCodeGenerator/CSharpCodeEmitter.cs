@@ -78,12 +78,17 @@ internal class CSharpCodeEmitter
                 _writer.AppendLine("using System.IO;");
             }
 
-            if (_plan.EmitGenericTypeAliasConverters || _plan.EmitBinaryStreamJsonConverter || _plan.EmitBinaryStreamTypeAliasConverters)
+            if (_plan.EmitGenericTypeAliasConverters || _plan.EmitBinaryStreamJsonConverter || _plan.EmitBinaryStreamTypeAliasConverters || _plan.EmitDurationJsonConverter || _plan.EmitDurationTypeAliasConverters)
             {
                 _writer.AppendLine("using System.Text.Json;");
             }
 
             _writer.AppendLine("using System.Text.Json.Serialization;");
+
+            if (_plan.EmitDurationJsonConverter || _plan.EmitDurationTypeAliasConverters)
+            {
+                _writer.AppendLine("using System.Xml;");
+            }
 
             if (_plan.EmitValidationAttributes)
             {
@@ -94,7 +99,7 @@ internal class CSharpCodeEmitter
             _writer.AppendLine($"namespace {_plan.Options.Namespace};");
             _writer.AppendLine();
 
-            if (_plan.EmitGenericTypeAliasConverters || _plan.EmitBinaryStreamTypeAliasConverters)
+            if (_plan.EmitGenericTypeAliasConverters || _plan.EmitBinaryStreamTypeAliasConverters || _plan.EmitDurationTypeAliasConverters)
             {
                 _converters.EmitTypeAliasInterface();
             }
@@ -102,6 +107,11 @@ internal class CSharpCodeEmitter
             if (_plan.EmitBinaryStreamJsonConverter)
             {
                 _converters.EmitBinaryStreamJsonConverter();
+            }
+
+            if (_plan.EmitDurationJsonConverter)
+            {
+                _converters.EmitDurationJsonConverter();
             }
 
             if (_plan.EmitGenericTypeAliasConverters)
@@ -112,6 +122,11 @@ internal class CSharpCodeEmitter
             if (_plan.EmitBinaryStreamTypeAliasConverters)
             {
                 _converters.EmitBinaryStreamTypeAliasJsonConverter();
+            }
+
+            if (_plan.EmitDurationTypeAliasConverters)
+            {
+                _converters.EmitDurationTypeAliasJsonConverter();
             }
 
             foreach (InlineEnumDeclaration declaration in _plan.InlineEnums.Declarations)

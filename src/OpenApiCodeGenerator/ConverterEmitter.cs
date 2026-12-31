@@ -71,6 +71,26 @@ internal sealed class ConverterEmitter
         _writer.AppendLine();
     }
 
+    public void EmitDurationJsonConverter()
+    {
+        _writer.AppendBlock($"file sealed class {GeneratedIdentifiers.DurationJsonConverter} : JsonConverter<TimeSpan>", () =>
+        {
+            _writer.AppendBlock("public override TimeSpan Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)", () =>
+            {
+                _writer.AppendBlock("if (reader.TokenType != JsonTokenType.String)", () => _writer.AppendLine("throw new JsonException(\"Expected an ISO-8601 duration string.\");"));
+                _writer.AppendLine();
+                _writer.AppendLine("string? value = reader.GetString();");
+                _writer.AppendBlock("if (value is null)", () => _writer.AppendLine("throw new JsonException(\"Expected an ISO-8601 duration string.\");"));
+                _writer.AppendLine();
+                _writer.AppendBlock("try", () => _writer.AppendLine("return XmlConvert.ToTimeSpan(value);"));
+                _writer.AppendBlock("catch (FormatException exception)", () => _writer.AppendLine("throw new JsonException(\"Expected an ISO-8601 duration string.\", exception);"));
+            });
+            _writer.AppendLine();
+            _writer.AppendBlock("public override void Write(Utf8JsonWriter writer, TimeSpan value, JsonSerializerOptions options)", () => _writer.AppendLine("writer.WriteStringValue(XmlConvert.ToString(value));"));
+        });
+        _writer.AppendLine();
+    }
+
     public void EmitGenericTypeAliasJsonConverter()
     {
         _writer.AppendBlock($"file sealed class {GeneratedIdentifiers.TypeAliasJsonConverter}<TAlias, TValue> : {FrameworkTypeNames.JsonConverter}<TAlias>\n    where TAlias : struct, {GeneratedIdentifiers.TypeAliasInterface}<TAlias, TValue>", () =>
@@ -99,6 +119,39 @@ internal sealed class ConverterEmitter
             });
             _writer.AppendLine();
             _writer.AppendBlock($"public override void Write({FrameworkTypeNames.Utf8JsonWriter} writer, TAlias value, {FrameworkTypeNames.JsonSerializerOptions} options)", () => _writer.AppendLine("StreamConverter.Write(writer, value.Value, options);"));
+        });
+        _writer.AppendLine();
+    }
+
+    public void EmitDurationTypeAliasJsonConverter()
+    {
+        _writer.AppendBlock($"file sealed class {GeneratedIdentifiers.DurationTypeAliasJsonConverter}<TAlias, TValue> : JsonConverter<TAlias>\n    where TAlias : struct, {GeneratedIdentifiers.TypeAliasInterface}<TAlias, TValue>", () =>
+        {
+            _writer.AppendLine($"private static readonly {GeneratedIdentifiers.DurationJsonConverter} DurationConverter = new();");
+            _writer.AppendLine();
+            _writer.AppendBlock("public override TAlias Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)", () =>
+            {
+                _writer.AppendBlock("if (reader.TokenType == JsonTokenType.Null)", () =>
+                {
+                    _writer.AppendBlock("if (default(TValue) is null)", () => _writer.AppendLine("return TAlias.Create(default!);"));
+                    _writer.AppendLine();
+                    _writer.AppendLine("throw new JsonException(\"Expected an ISO-8601 duration string.\");");
+                });
+                _writer.AppendLine();
+                _writer.AppendLine("TimeSpan duration = DurationConverter.Read(ref reader, typeof(TimeSpan), options);");
+                _writer.AppendLine("return TAlias.Create((TValue)(object)duration);");
+            });
+            _writer.AppendLine();
+            _writer.AppendBlock("public override void Write(Utf8JsonWriter writer, TAlias value, JsonSerializerOptions options)", () =>
+            {
+                _writer.AppendBlock("if (value.Value is null)", () =>
+                {
+                    _writer.AppendLine("writer.WriteNullValue();");
+                    _writer.AppendLine("return;");
+                });
+                _writer.AppendLine();
+                _writer.AppendLine("DurationConverter.Write(writer, (TimeSpan)(object)value.Value, options);");
+            });
         });
         _writer.AppendLine();
     }

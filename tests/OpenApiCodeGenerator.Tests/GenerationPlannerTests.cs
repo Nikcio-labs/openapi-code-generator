@@ -165,6 +165,57 @@ public class GenerationPlannerTests
         Assert.False(plan.EmitGenericTypeAliasConverters);
         Assert.True(plan.EmitBinaryStreamTypeAliasConverters);
         Assert.True(plan.EmitBinaryStreamJsonConverter);
+        Assert.False(plan.EmitDurationTypeAliasConverters);
+        Assert.False(plan.EmitDurationJsonConverter);
+    }
+
+    [Fact]
+    public void Build_WithDurationProperty_SetsDurationJsonConverterFlag()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Job"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["timeout"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Format = "duration"
+                    }
+                }
+            }
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions(), schemas);
+
+        Assert.False(plan.EmitGenericTypeAliasConverters);
+        Assert.False(plan.EmitBinaryStreamTypeAliasConverters);
+        Assert.False(plan.EmitBinaryStreamJsonConverter);
+        Assert.False(plan.EmitDurationTypeAliasConverters);
+        Assert.True(plan.EmitDurationJsonConverter);
+    }
+
+    [Fact]
+    public void Build_WithDurationTypeAlias_SetsDurationConverterFlags()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Duration"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "duration"
+            }
+        };
+
+        GenerationPlan plan = GenerationPlanner.Build(new GeneratorOptions(), schemas);
+
+        Assert.False(plan.EmitGenericTypeAliasConverters);
+        Assert.False(plan.EmitBinaryStreamTypeAliasConverters);
+        Assert.False(plan.EmitBinaryStreamJsonConverter);
+        Assert.True(plan.EmitDurationTypeAliasConverters);
+        Assert.True(plan.EmitDurationJsonConverter);
     }
 
     [Theory]
@@ -172,6 +223,8 @@ public class GenerationPlannerTests
     [InlineData("OpenApiGeneratedBinaryStreamJsonConverter")]
     [InlineData("OpenApiGeneratedTypeAliasJsonConverter")]
     [InlineData("OpenApiGeneratedBinaryStreamTypeAliasJsonConverter")]
+    [InlineData("OpenApiGeneratedDurationJsonConverter")]
+    [InlineData("OpenApiGeneratedDurationTypeAliasJsonConverter")]
     public void Build_WithSchemaNameMatchingGeneratedHelper_ReservesDistinctTypeName(string helperName)
     {
         var schemas = new Dictionary<string, IOpenApiSchema>
@@ -189,6 +242,8 @@ public class GenerationPlannerTests
     [InlineData("OpenApiGenerated", "BinaryStreamJsonConverter", "OpenApiGeneratedBinaryStreamJsonConverter")]
     [InlineData("OpenApiGenerated", "TypeAliasJsonConverter", "OpenApiGeneratedTypeAliasJsonConverter")]
     [InlineData("OpenApiGenerated", "BinaryStreamTypeAliasJsonConverter", "OpenApiGeneratedBinaryStreamTypeAliasJsonConverter")]
+    [InlineData("OpenApiGenerated", "DurationJsonConverter", "OpenApiGeneratedDurationJsonConverter")]
+    [InlineData("OpenApiGenerated", "DurationTypeAliasJsonConverter", "OpenApiGeneratedDurationTypeAliasJsonConverter")]
     public void Build_WithModelPrefixFinalNameMatchingGeneratedHelper_ReservesDistinctTypeName(
         string modelPrefix,
         string schemaName,
