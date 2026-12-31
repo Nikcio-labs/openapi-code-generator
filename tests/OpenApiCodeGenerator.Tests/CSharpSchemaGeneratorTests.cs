@@ -3897,4 +3897,99 @@ public class CSharpSchemaGeneratorTests
     }
 
     #endregion
+
+    #region F8-03 order-independent name collision resolution
+
+    [Fact]
+    public async Task Generate_FromText_DifferentiatedNamesMatchingNaturalNames_CompilesWithWarningsAsErrors()
+    {
+        const string spec = """
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "t", "version": "1" },
+              "components": {
+                "schemas": {
+                  "M": {
+                    "type": "object",
+                    "properties": {
+                      "fooBar": { "type": "string" },
+                      "FooBar": { "type": "string" },
+                      "FooBarCamelCase": { "type": "string" }
+                    }
+                  },
+                  "fooBar": { "type": "object" },
+                  "FooBar": { "type": "object" },
+                  "FooBarCamelCase": { "type": "string" }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public partial record FooBar", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public partial record FooBar2", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public readonly partial record struct FooBarCamelCase(string Value) : IOpenApiGeneratedTypeAlias<FooBarCamelCase, string>", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("FooBarCamelCase2", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public string? FooBar { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public string? FooBar2 { get; init; }", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public string? FooBarCamelCase { get; init; }", generatedCode, StringComparison.Ordinal);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Generate_FromText_FooFooFooLowercase_CompilesWithWarningsAsErrors(bool reversed)
+    {
+        string spec = reversed
+            ? """
+              {
+                "openapi": "3.0.3",
+                "info": { "title": "T", "version": "1" },
+                "components": {
+                  "schemas": {
+                    "FooLowercase": { "type": "string" },
+                    "Foo": { "type": "string" },
+                    "foo": { "type": "string" }
+                  }
+                }
+              }
+              """
+            : """
+              {
+                "openapi": "3.0.3",
+                "info": { "title": "T", "version": "1" },
+                "components": {
+                  "schemas": {
+                    "foo": { "type": "string" },
+                    "Foo": { "type": "string" },
+                    "FooLowercase": { "type": "string" }
+                  }
+                }
+              }
+              """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "GeneratedModels"
+        });
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("public readonly partial record struct Foo(string Value) : IOpenApiGeneratedTypeAlias<Foo, string>", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public readonly partial record struct Foo2(string Value) : IOpenApiGeneratedTypeAlias<Foo2, string>", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("public readonly partial record struct FooLowercase(string Value) : IOpenApiGeneratedTypeAlias<FooLowercase, string>", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("FooLowercase2", generatedCode, StringComparison.Ordinal);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: true, treatWarningsAsErrors: true);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    #endregion
 }
