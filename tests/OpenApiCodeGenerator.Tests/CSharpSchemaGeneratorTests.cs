@@ -894,6 +894,170 @@ public class CSharpSchemaGeneratorTests
     }
 
     [Fact]
+    public async Task Generate_FromText_Int64RangeBounds_RuntimeValidationPreservesPrecision()
+    {
+        const string spec = """
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "T", "version": "1.0.0" },
+              "paths": {},
+              "components": {
+                "schemas": {
+                  "M": {
+                    "type": "object",
+                    "properties": {
+                      "n": {
+                        "type": "integer",
+                        "format": "int64",
+                        "minimum": 9007199254740993,
+                        "maximum": 9007199254740999
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "TestModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.Range(typeof(long), \"9007199254740993\", \"9007199254740999\")]", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("9007199254740993d", generatedCode, StringComparison.Ordinal);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System.ComponentModel.DataAnnotations;
+            using TestModels;
+
+            var attribute = typeof(M).GetProperty("N")!.GetCustomAttributes(typeof(RangeAttribute), false).OfType<RangeAttribute>().Single();
+            attribute.IsValid(9007199254740993L);
+            Console.WriteLine($"OperandType={attribute.OperandType.FullName}");
+            Console.WriteLine($"Minimum={attribute.Minimum}");
+            Console.WriteLine($"Maximum={attribute.Maximum}");
+            foreach (long value in new[] { 9007199254740992L, 9007199254740993L, 9007199254740999L, 9007199254741000L })
+            {
+                var instance = new M { N = value };
+                var results = new List<ValidationResult>();
+                bool valid = Validator.TryValidateProperty(value, new ValidationContext(instance) { MemberName = "N" }, results);
+                Console.WriteLine($"{value}={valid}");
+            }
+            """);
+
+        Assert.Contains("OperandType=System.Int64", lines);
+        Assert.Contains("Minimum=9007199254740993", lines);
+        Assert.Contains("Maximum=9007199254740999", lines);
+        Assert.Contains("9007199254740992=False", lines);
+        Assert.Contains("9007199254740993=True", lines);
+        Assert.Contains("9007199254740999=True", lines);
+        Assert.Contains("9007199254741000=False", lines);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_IntegerFractionalRangeBounds_RuntimeValidationRoundsCorrectly()
+    {
+        const string spec = """
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "T", "version": "1.0.0" },
+              "paths": {},
+              "components": {
+                "schemas": {
+                  "M": {
+                    "type": "object",
+                    "properties": {
+                      "lower": {
+                        "type": "integer",
+                        "minimum": 1.5
+                      },
+                      "upper": {
+                        "type": "integer",
+                        "maximum": -1.5
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "TestModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.Range(typeof(int), \"2\", \"2147483647\")]", generatedCode, StringComparison.Ordinal);
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.Range(typeof(int), \"-2147483648\", \"-2\")]", generatedCode, StringComparison.Ordinal);
+
+        string[] lines = await GetSerializationLinesAsync(generatedCode, """
+            using System.ComponentModel.DataAnnotations;
+            using TestModels;
+
+            void Check(string memberName, int value)
+            {
+                var instance = new M();
+                var results = new List<ValidationResult>();
+                bool valid = Validator.TryValidateProperty(value, new ValidationContext(instance) { MemberName = memberName }, results);
+                Console.WriteLine($"{memberName}:{value}={valid}");
+            }
+
+            Check("Lower", 1);
+            Check("Lower", 2);
+            Check("Upper", -1);
+            Check("Upper", -2);
+            """);
+
+        Assert.Contains("Lower:1=False", lines);
+        Assert.Contains("Lower:2=True", lines);
+        Assert.Contains("Upper:-1=False", lines);
+        Assert.Contains("Upper:-2=True", lines);
+    }
+
+    [Fact]
+    public async Task Generate_FromText_NumberMinimumExponentBeyondDouble_Compiles()
+    {
+        const string spec = """
+            {
+              "openapi": "3.1.0",
+              "info": { "title": "T", "version": "1.0.0" },
+              "paths": {},
+              "components": {
+                "schemas": {
+                  "M": {
+                    "type": "object",
+                    "properties": {
+                      "n": {
+                        "type": "number",
+                        "minimum": 1e400
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        var generator = new CSharpSchemaGenerator(new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "TestModels"
+        });
+
+        string generatedCode = generator.GenerateFromText(spec);
+
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.Range(typeof(double), \"1.7976931348623157E+308\", \"1.7976931348623157E+308\")]", generatedCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("1e400", generatedCode, StringComparison.Ordinal);
+        await AssertGeneratedCodeCompilesAsync(generatedCode, implicitUsings: false, treatWarningsAsErrors: true);
+    }
+
+    [Fact]
     public async Task Generate_FromText_PropertyNameWithBackslash_RoundTripsWithSystemTextJsonDefaults()
     {
         const string spec = """

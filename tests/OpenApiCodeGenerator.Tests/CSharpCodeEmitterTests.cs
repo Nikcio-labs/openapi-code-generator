@@ -3957,7 +3957,204 @@ public class CSharpCodeEmitterTests
 
         string result = Generate(schemas);
 
-        Assert.Contains("[global::System.ComponentModel.DataAnnotations.Range(1d, double.MaxValue)]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.Range(typeof(int), \"1\", \"2147483647\")]", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_Int64WithPreciseBounds_EmitsStringRangeAttribute()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Model"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["n"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Integer,
+                        Format = "int64",
+                        Minimum = "9007199254740993",
+                        Maximum = "9007199254740999"
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.Range(typeof(long), \"9007199254740993\", \"9007199254740999\")]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("9007199254740993d", result, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("9007199254740993", null, "[global::System.ComponentModel.DataAnnotations.Range(typeof(long), \"9007199254740993\", \"9223372036854775807\")]")]
+    [InlineData(null, "9007199254740999", "[global::System.ComponentModel.DataAnnotations.Range(typeof(long), \"-9223372036854775808\", \"9007199254740999\")]")]
+    public void Emit_Int64WithOneSidedBound_EmitsStringRangeAttributeWithTypeLimits(string? minimum, string? maximum, string expected)
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Model"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["n"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Integer,
+                        Format = "int64",
+                        Minimum = minimum,
+                        Maximum = maximum
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains(expected, result, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("1.5", null, "[global::System.ComponentModel.DataAnnotations.Range(typeof(int), \"2\", \"2147483647\")]")]
+    [InlineData("-1.5", null, "[global::System.ComponentModel.DataAnnotations.Range(typeof(int), \"-1\", \"2147483647\")]")]
+    [InlineData("-0.5", null, "[global::System.ComponentModel.DataAnnotations.Range(typeof(int), \"0\", \"2147483647\")]")]
+    [InlineData("2147483647.5", null, "[global::System.ComponentModel.DataAnnotations.Range(typeof(int), \"2147483647\", \"2147483647\")]")]
+    [InlineData(null, "-1.5", "[global::System.ComponentModel.DataAnnotations.Range(typeof(int), \"-2147483648\", \"-2\")]")]
+    [InlineData(null, "1.5", "[global::System.ComponentModel.DataAnnotations.Range(typeof(int), \"-2147483648\", \"1\")]")]
+    [InlineData(null, "-0.5", "[global::System.ComponentModel.DataAnnotations.Range(typeof(int), \"-2147483648\", \"-1\")]")]
+    [InlineData(null, "-2147483648.5", "[global::System.ComponentModel.DataAnnotations.Range(typeof(int), \"-2147483648\", \"-2147483648\")]")]
+    public void Emit_IntegerWithFractionalBound_RoundsTowardValidRange(string? minimum, string? maximum, string expected)
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Model"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["n"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Integer,
+                        Minimum = minimum,
+                        Maximum = maximum
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains(expected, result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_Int64WithFractionalBounds_RoundsTowardValidRange()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Model"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["lower"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Integer,
+                        Format = "int64",
+                        Minimum = "9007199254740993.5"
+                    },
+                    ["upper"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Integer,
+                        Format = "int64",
+                        Maximum = "-9007199254740993.5"
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.Range(typeof(long), \"9007199254740994\", \"9223372036854775807\")]", result, StringComparison.Ordinal);
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.Range(typeof(long), \"-9223372036854775808\", \"-9007199254740994\")]", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DecimalNumberWithPreciseBounds_EmitsStringRangeAttribute()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Model"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["amount"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Number,
+                        Format = "decimal",
+                        Minimum = "0.1234567890123456789012345678",
+                        Maximum = "999.99"
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.Range(typeof(decimal), \"0.1234567890123456789012345678\", \"999.99\")]", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_FloatNumberWithBounds_EmitsStringRangeAttribute()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Model"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["value"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Number,
+                        Format = "float",
+                        Minimum = "0",
+                        Maximum = "999.99"
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.Range(typeof(float), \"0\", \"999.99\")]", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DoubleNumberWithOutOfRangeMinimum_EmitsClampedStringRangeAttribute()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Model"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["value"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Number,
+                        Minimum = "1e400"
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("[global::System.ComponentModel.DataAnnotations.Range(typeof(double), \"1.7976931348623157E+308\", \"1.7976931348623157E+308\")]", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("1e400", result, StringComparison.Ordinal);
     }
 
     [Fact]
