@@ -48,15 +48,32 @@ internal sealed class RecordEmitter
         Dictionary<string, IOpenApiSchema>? baseProperties = null;
         HashSet<string>? baseRequiredProperties = null;
 
-        if (schema.AllOf is { Count: > 0 })
+        List<OpenApiSchemaReference> allOfReferences = schema.AllOf is { Count: > 0 }
+            ? [.. schema.AllOf.OfType<OpenApiSchemaReference>()]
+            : [];
+        OpenApiSchemaReference? baseReference = null;
+        foreach (OpenApiSchemaReference reference in allOfReferences)
         {
-            OpenApiSchemaReference? refSchema = schema.AllOf.OfType<OpenApiSchemaReference>().FirstOrDefault();
-            if (refSchema?.Reference?.Id != null)
+            if (reference.Reference?.Id != null)
             {
-                baseSchemaName = refSchema.Reference.Id;
-                baseType = NameHelper.ToTypeName(baseSchemaName, _options.ModelPrefix);
-                baseProperties = SchemaInspector.CollectBaseProperties(refSchema, _allSchemas);
-                baseRequiredProperties = SchemaInspector.CollectBaseRequired(refSchema, _allSchemas);
+                baseReference = reference;
+                break;
+            }
+        }
+
+        if (baseReference?.Reference?.Id is { } baseSchemaReferenceId)
+        {
+            baseSchemaName = baseSchemaReferenceId;
+            baseType = NameHelper.ToTypeName(baseSchemaName, _options.ModelPrefix);
+            baseProperties = SchemaInspector.CollectBaseProperties(baseReference, _allSchemas);
+            baseRequiredProperties = SchemaInspector.CollectBaseRequired(baseReference, _allSchemas);
+        }
+
+        foreach (OpenApiSchemaReference reference in allOfReferences)
+        {
+            if (!ReferenceEquals(reference, baseReference))
+            {
+                SchemaInspector.MergeReferencedPropertiesAndRequired(reference, _allSchemas, properties, requiredProperties);
             }
         }
 

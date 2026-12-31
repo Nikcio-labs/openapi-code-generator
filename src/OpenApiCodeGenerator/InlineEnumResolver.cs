@@ -41,10 +41,45 @@ internal static class InlineEnumResolver
             {
                 if (SchemaClassifier.IsInlineEnum(propertySchema, knownSchemas))
                 {
-                    string enumTypeName = NameHelper.ToPropertyName(propertyName, typeNameMap.GetValueOrDefault(schemaName));
-                    List<string> values = SchemaInspector.ExtractEnumValues(propertySchema);
-                    candidates.Add(new InlineEnumCandidate(schemaName, propertyName, enumTypeName, values, propertySchema));
+                    AddCandidate(candidates, schemaName, propertyName, propertySchema, typeNameMap);
                 }
+            }
+        }
+
+        foreach ((string schemaName, IOpenApiSchema schema) in allSchemas)
+        {
+            if (schema.AllOf is not { Count: > 0 })
+            {
+                continue;
+            }
+
+            Dictionary<string, IOpenApiSchema> properties = SchemaInspector.CollectProperties(schema);
+            var directPropertyNames = new HashSet<string>(properties.Keys, StringComparer.Ordinal);
+            List<OpenApiSchemaReference> allOfReferences = [.. schema.AllOf.OfType<OpenApiSchemaReference>()];
+            OpenApiSchemaReference? baseReference = allOfReferences.FirstOrDefault(reference => reference.Reference?.Id != null);
+            HashSet<string>? basePropertyNames = baseReference != null
+                ? [.. SchemaInspector.CollectBaseProperties(baseReference, allSchemas).Keys]
+                : null;
+            var requiredProperties = new HashSet<string>(StringComparer.Ordinal);
+
+            foreach (OpenApiSchemaReference reference in allOfReferences)
+            {
+                if (!ReferenceEquals(reference, baseReference))
+                {
+                    SchemaInspector.MergeReferencedPropertiesAndRequired(reference, allSchemas, properties, requiredProperties);
+                }
+            }
+
+            foreach ((string propertyName, IOpenApiSchema propertySchema) in properties)
+            {
+                if (directPropertyNames.Contains(propertyName) ||
+                    (basePropertyNames != null && basePropertyNames.Contains(propertyName)) ||
+                    !SchemaClassifier.IsInlineEnum(propertySchema, knownSchemas))
+                {
+                    continue;
+                }
+
+                AddCandidate(candidates, schemaName, propertyName, propertySchema, typeNameMap);
             }
         }
 
@@ -91,5 +126,17 @@ internal static class InlineEnumResolver
             Map = new ReadOnlyDictionary<(string SchemaName, string PropertyName), string>(map),
             Declarations = declarations.AsReadOnly(),
         };
+    }
+
+    private static void AddCandidate(
+        List<InlineEnumCandidate> candidates,
+        string schemaName,
+        string propertyName,
+        IOpenApiSchema propertySchema,
+        IReadOnlyDictionary<string, string> typeNameMap)
+    {
+        string enumTypeName = NameHelper.ToPropertyName(propertyName, typeNameMap.GetValueOrDefault(schemaName));
+        List<string> values = SchemaInspector.ExtractEnumValues(propertySchema);
+        candidates.Add(new InlineEnumCandidate(schemaName, propertyName, enumTypeName, values, propertySchema));
     }
 }

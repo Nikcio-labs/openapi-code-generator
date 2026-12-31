@@ -162,7 +162,13 @@ internal static class SchemaClassifier
             return false;
         }
 
-        if (schema.AllOf.OfType<OpenApiSchemaReference>().Any())
+        int referenceCount = schema.AllOf.Count(sub => sub is OpenApiSchemaReference);
+        if (referenceCount > 1)
+        {
+            return true;
+        }
+
+        if (referenceCount == 1)
         {
             return false;
         }

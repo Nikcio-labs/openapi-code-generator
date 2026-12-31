@@ -98,6 +98,62 @@ internal static class SchemaInspector
         return result;
     }
 
+    public static void MergeReferencedPropertiesAndRequired(
+        OpenApiSchemaReference schemaReference,
+        IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
+        Dictionary<string, IOpenApiSchema> properties,
+        HashSet<string> required)
+    {
+        var visitedReferences = new HashSet<string>(StringComparer.Ordinal);
+        MergeSchema(schemaReference, allSchemas, properties, required, visitedReferences);
+    }
+
+    private static void MergeSchema(
+        IOpenApiSchema schema,
+        IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
+        Dictionary<string, IOpenApiSchema> properties,
+        HashSet<string> required,
+        HashSet<string> visitedReferences)
+    {
+        if (schema is OpenApiSchemaReference schemaReference)
+        {
+            string? referenceId = schemaReference.Reference?.Id;
+            if (string.IsNullOrEmpty(referenceId) ||
+                !visitedReferences.Add(referenceId) ||
+                !allSchemas.TryGetValue(referenceId, out IOpenApiSchema? resolvedSchema))
+            {
+                return;
+            }
+
+            MergeSchema(resolvedSchema, allSchemas, properties, required, visitedReferences);
+            return;
+        }
+
+        if (schema.AllOf is { Count: > 0 })
+        {
+            foreach (IOpenApiSchema subSchema in schema.AllOf)
+            {
+                MergeSchema(subSchema, allSchemas, properties, required, visitedReferences);
+            }
+        }
+
+        if (schema.Properties != null)
+        {
+            foreach ((string? name, IOpenApiSchema? prop) in schema.Properties)
+            {
+                properties.TryAdd(name, prop);
+            }
+        }
+
+        if (schema.Required != null)
+        {
+            foreach (string requiredName in schema.Required)
+            {
+                required.Add(requiredName);
+            }
+        }
+    }
+
     public static Dictionary<string, IOpenApiSchema> CollectBaseProperties(
         IOpenApiSchema baseSchema,
         IReadOnlyDictionary<string, IOpenApiSchema> allSchemas)
