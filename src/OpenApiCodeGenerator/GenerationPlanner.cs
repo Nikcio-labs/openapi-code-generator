@@ -36,6 +36,7 @@ internal static class GenerationPlanner
             EmitBinaryStreamTypeAliasConverters = flags.EmitBinaryStreamTypeAliasConverters,
             EmitBinaryStreamJsonConverter = flags.EmitBinaryStreamJsonConverter,
             EmitValidationAttributes = flags.EmitValidationAttributes,
+            EmitJsonExtensionData = flags.EmitJsonExtensionData,
         };
     }
 
@@ -73,9 +74,17 @@ internal static class GenerationPlanner
         bool hasBinaryTypeAliasConverter = false;
         bool hasBinaryStreamProperty = false;
         bool hasValidationConstraints = false;
+        bool hasJsonExtensionData = false;
 
         foreach ((string schemaName, IOpenApiSchema schema) in allSchemas)
         {
+            if (!hasJsonExtensionData &&
+                SchemaClassifier.ShouldEmitAsRecord(schema, allSchemas) &&
+                RecordEmitter.HasJsonExtensionData(schema))
+            {
+                hasJsonExtensionData = true;
+            }
+
             if (!options.InlinePrimitiveTypeAliases)
             {
                 if (!hasTypeAliasConverter && typeResolver.UsesGenericTypeAliasJsonConverter(schema))
@@ -125,6 +134,7 @@ internal static class GenerationPlanner
             EmitBinaryStreamTypeAliasConverters = hasBinaryTypeAliasConverter,
             EmitBinaryStreamJsonConverter = hasBinaryStreamProperty || hasBinaryTypeAliasConverter,
             EmitValidationAttributes = hasValidationConstraints,
+            EmitJsonExtensionData = hasJsonExtensionData,
         };
     }
 
@@ -137,5 +147,7 @@ internal static class GenerationPlanner
         public required bool EmitBinaryStreamJsonConverter { get; init; }
 
         public required bool EmitValidationAttributes { get; init; }
+
+        public required bool EmitJsonExtensionData { get; init; }
     }
 }

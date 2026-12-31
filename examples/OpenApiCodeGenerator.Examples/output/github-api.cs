@@ -50251,7 +50251,7 @@ public partial record IntegrationPermissions
 
 
     [JsonExtensionData]
-    public IReadOnlyDictionary<string, string>? AdditionalProperties { get; init; }
+    public Dictionary<string, JsonElement>? AdditionalProperties { get; init; }
 }
 
 public partial record ValidationErrorErrors
@@ -50828,7 +50828,7 @@ public partial record NullableIntegrationPermissions
 
 
     [JsonExtensionData]
-    public IReadOnlyDictionary<string, string>? AdditionalProperties { get; init; }
+    public Dictionary<string, JsonElement>? AdditionalProperties { get; init; }
 }
 
 /// <summary>
