@@ -51,7 +51,7 @@ internal class CSharpCodeEmitter
                 validationAttributes,
                 defaultValues);
             _typeAliases = new TypeAliasEmitter(plan.Options, _writer, plan.TypeResolver, _docComments);
-            _unions = new UnionEmitter(plan.Options, _writer, _docComments);
+            _unions = new UnionEmitter(_writer, plan.TypeResolver, _docComments);
         }
 
         public string Render()

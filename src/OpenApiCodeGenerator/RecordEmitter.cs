@@ -50,7 +50,9 @@ internal sealed class RecordEmitter
 
         if (schema.AllOf is { Count: > 0 })
         {
-            OpenApiSchemaReference? refSchema = schema.AllOf.OfType<OpenApiSchemaReference>().FirstOrDefault();
+            OpenApiSchemaReference? refSchema = schema.AllOf
+                .OfType<OpenApiSchemaReference>()
+                .FirstOrDefault(candidate => candidate.Reference?.Id != null && _typeResolver.CanInheritFrom(candidate));
             if (refSchema?.Reference?.Id != null)
             {
                 baseSchemaName = refSchema.Reference.Id;

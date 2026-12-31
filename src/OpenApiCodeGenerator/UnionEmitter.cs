@@ -7,14 +7,17 @@ namespace OpenApiCodeGenerator;
 /// </summary>
 internal sealed class UnionEmitter
 {
-    private readonly GeneratorOptions _options;
     private readonly CodeWriter _writer;
+    private readonly TypeResolver _typeResolver;
     private readonly DocCommentEmitter _docComments;
 
-    public UnionEmitter(GeneratorOptions options, CodeWriter writer, DocCommentEmitter docComments)
+    public UnionEmitter(
+        CodeWriter writer,
+        TypeResolver typeResolver,
+        DocCommentEmitter docComments)
     {
-        _options = options;
         _writer = writer;
+        _typeResolver = typeResolver;
         _docComments = docComments;
     }
 
@@ -45,12 +48,12 @@ internal sealed class UnionEmitter
         {
             foreach ((string key, OpenApiSchemaReference? schemaRef) in discriminator.Mapping)
             {
-                if (schemaRef?.Reference?.Id is not { } mappedId)
+                if (schemaRef?.Reference?.Id is null || _typeResolver.IsInlinedPrimitiveTypeAlias(schemaRef))
                 {
                     continue;
                 }
 
-                mapping[key] = NameHelper.ToTypeName(mappedId, _options.ModelPrefix);
+                mapping[key] = _typeResolver.Resolve(schemaRef);
             }
         }
         else
@@ -60,12 +63,12 @@ internal sealed class UnionEmitter
                 if (variant is OpenApiSchemaReference variantRef)
                 {
                     string? name = variantRef.Reference.Id;
-                    if (name is null)
+                    if (name is null || _typeResolver.IsInlinedPrimitiveTypeAlias(variantRef))
                     {
                         continue;
                     }
 
-                    mapping[name] = NameHelper.ToTypeName(name, _options.ModelPrefix);
+                    mapping[name] = _typeResolver.Resolve(variantRef);
                 }
             }
         }
@@ -75,8 +78,15 @@ internal sealed class UnionEmitter
             _writer.AppendLine($"[{FrameworkTypeNames.JsonDerivedType}(typeof({derivedType}), \"{CSharpEscaping.EscapeStringLiteral(discriminatorValue)}\")]");
         }
 
-        _writer.AppendLine($"[{FrameworkTypeNames.JsonPolymorphic}(TypeDiscriminatorPropertyName = \"{CSharpEscaping.EscapeStringLiteral(discriminator.PropertyName!)}\")]");
-        _writer.AppendLine($"public abstract partial record {typeName};");
+        if (mapping.Count > 0)
+        {
+            _writer.AppendLine($"[{FrameworkTypeNames.JsonPolymorphic}(TypeDiscriminatorPropertyName = \"{CSharpEscaping.EscapeStringLiteral(discriminator.PropertyName!)}\")]");
+            _writer.AppendLine($"public abstract partial record {typeName};");
+        }
+        else
+        {
+            _writer.AppendLine($"public partial record {typeName};");
+        }
         _writer.AppendLine();
     }
 
@@ -85,7 +95,7 @@ internal sealed class UnionEmitter
         List<IOpenApiSchema> nonNullVariants = [.. variants.Where(variant => !SchemaClassifier.IsNullSchema(variant))];
         List<string> variantNames = [.. nonNullVariants
             .OfType<OpenApiSchemaReference>()
-            .Select(variant => NameHelper.ToTypeName(variant.Reference.Id, _options.ModelPrefix))];
+            .Select(_typeResolver.Resolve)];
 
         if (variantNames.Count > 0)
         {
@@ -94,16 +104,31 @@ internal sealed class UnionEmitter
             _writer.AppendLine("/// </remarks>");
         }
 
+        List<OpenApiSchemaReference> derivedVariants = [];
         if (nonNullVariants.Count > 0 && nonNullVariants.All(variant => variant is OpenApiSchemaReference))
         {
             foreach (OpenApiSchemaReference variant in nonNullVariants.OfType<OpenApiSchemaReference>())
             {
-                string derivedName = NameHelper.ToTypeName(variant.Reference.Id, _options.ModelPrefix);
+                if (_typeResolver.IsInlinedPrimitiveTypeAlias(variant))
+                {
+                    continue;
+                }
+
+                derivedVariants.Add(variant);
+                string derivedName = _typeResolver.Resolve(variant);
                 _writer.AppendLine($"[{FrameworkTypeNames.JsonDerivedType}(typeof({derivedName}), \"{CSharpEscaping.EscapeStringLiteral(variant.Reference.Id!)}\")]");
             }
         }
 
-        _writer.AppendLine($"public abstract partial record {typeName};");
+        if (nonNullVariants.Count > 0 && nonNullVariants.All(variant => variant is OpenApiSchemaReference) && derivedVariants.Count == 0)
+        {
+            _writer.AppendLine($"public partial record {typeName};");
+        }
+        else
+        {
+            _writer.AppendLine($"public abstract partial record {typeName};");
+        }
+
         _writer.AppendLine();
     }
 }
