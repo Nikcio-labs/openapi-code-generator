@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Microsoft.OpenApi;
 
 namespace OpenApiCodeGenerator;
@@ -19,6 +20,7 @@ internal static class GenerationPlanner
         var knownSchemas = new HashSet<IOpenApiSchema>(hoistResult.Schemas.Values, ReferenceEqualityComparer.Instance);
         InlineEnumPlan inlineEnums = InlineEnumResolver.Resolve(hoistResult.Schemas, knownSchemas, hoistResult.TypeNames, options);
         HashSet<string> enumTypeNames = CollectEnumTypeNames(hoistResult.Schemas, inlineEnums.Map, options.ModelPrefix);
+        IReadOnlyDictionary<string, IOpenApiSchema> primitiveAliasSchemas = CollectPrimitiveAliasSchemas(hoistResult.Schemas, hoistResult.TypeNames, options);
         FeatureFlags flags = DetectFeatures(options, hoistResult.Schemas, typeResolver, knownSchemas, inlineEnums.Map);
 
         return new GenerationPlan
@@ -28,6 +30,7 @@ internal static class GenerationPlanner
             TypeNames = hoistResult.TypeNames,
             KnownSchemas = knownSchemas,
             EnumTypeNames = enumTypeNames,
+            PrimitiveAliasSchemas = primitiveAliasSchemas,
             InlineEnums = inlineEnums,
             TypeResolver = typeResolver,
             EmitGenericTypeAliasConverters = flags.EmitGenericTypeAliasConverters,
@@ -58,6 +61,29 @@ internal static class GenerationPlanner
         }
 
         return enumTypeNames;
+    }
+
+    private static IReadOnlyDictionary<string, IOpenApiSchema> CollectPrimitiveAliasSchemas(
+        IReadOnlyDictionary<string, IOpenApiSchema> allSchemas,
+        IReadOnlyDictionary<string, string> typeNames,
+        GeneratorOptions options)
+    {
+        var aliasSchemas = new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal);
+
+        if (options.InlinePrimitiveTypeAliases)
+        {
+            return aliasSchemas;
+        }
+
+        foreach ((string name, IOpenApiSchema schema) in allSchemas)
+        {
+            if (SchemaClassifier.IsTypeAlias(schema))
+            {
+                aliasSchemas[typeNames[name]] = schema;
+            }
+        }
+
+        return new ReadOnlyDictionary<string, IOpenApiSchema>(aliasSchemas);
     }
 
     private static FeatureFlags DetectFeatures(

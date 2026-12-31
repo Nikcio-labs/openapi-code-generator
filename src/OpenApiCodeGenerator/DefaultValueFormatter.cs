@@ -11,11 +11,19 @@ internal sealed class DefaultValueFormatter
 {
     private readonly GeneratorOptions _options;
     private readonly IReadOnlySet<string> _enumTypeNames;
+    private readonly IReadOnlyDictionary<string, IOpenApiSchema> _primitiveAliasSchemas;
+    private readonly TypeResolver _typeResolver;
 
-    public DefaultValueFormatter(GeneratorOptions options, IReadOnlySet<string> enumTypeNames)
+    public DefaultValueFormatter(
+        GeneratorOptions options,
+        IReadOnlySet<string> enumTypeNames,
+        IReadOnlyDictionary<string, IOpenApiSchema> primitiveAliasSchemas,
+        TypeResolver typeResolver)
     {
         _options = options;
         _enumTypeNames = enumTypeNames;
+        _primitiveAliasSchemas = primitiveAliasSchemas;
+        _typeResolver = typeResolver;
     }
 
     public string? Format(IOpenApiSchema schema, string resolvedTypeName)
@@ -37,6 +45,22 @@ internal sealed class DefaultValueFormatter
 
         if (defaultNode is JsonValue jsonValue)
         {
+            string baseTypeName = resolvedTypeName.TrimEnd('?');
+            if (_primitiveAliasSchemas.TryGetValue(baseTypeName, out IOpenApiSchema? aliasSchema))
+            {
+                string underlyingTypeName = _typeResolver.ResolveUnderlyingType(aliasSchema).TrimEnd('?');
+                string? aliasLiteral = FormatScalar(
+                    jsonValue,
+                    aliasSchema,
+                    underlyingTypeName,
+                    allowNullFallback: true,
+                    validateType: false);
+
+                return aliasLiteral is null or "null!"
+                    ? aliasLiteral
+                    : $"{baseTypeName}.Create({aliasLiteral})";
+            }
+
             return FormatScalar(jsonValue, schema, resolvedTypeName, allowNullFallback: true, validateType: false);
         }
 

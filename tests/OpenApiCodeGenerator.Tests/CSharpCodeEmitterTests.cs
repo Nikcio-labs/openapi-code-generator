@@ -3650,6 +3650,116 @@ public class CSharpCodeEmitterTests
         Assert.Contains("public required int Retries { get; init; } = 5;", result, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Emit_DefaultOnNumericPrimitiveAlias_PreservesUnderlyingSuffix()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Count"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Integer,
+                Format = "int64"
+            },
+            ["Ratio"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Number,
+                Format = "float"
+            },
+            ["Cost"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Number,
+                Format = "decimal"
+            },
+            ["Settings"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["limit"] = new OpenApiSchemaReference("Count")
+                    {
+                        Default = JsonValue.Create(1024L)
+                    },
+                    ["factor"] = new OpenApiSchemaReference("Ratio")
+                    {
+                        Default = JsonValue.Create(1.0)
+                    },
+                    ["price"] = new OpenApiSchemaReference("Cost")
+                    {
+                        Default = JsonValue.Create(19.99)
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public Count Limit { get; init; } = Count.Create(1024L);", result, StringComparison.Ordinal);
+        Assert.Contains("public Ratio Factor { get; init; } = Ratio.Create(1f);", result, StringComparison.Ordinal);
+        Assert.Contains("public Cost Price { get; init; } = Cost.Create(19.99m);", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultOnNullablePrimitiveAlias_EmitsWrappedValue()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Tag"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String
+            },
+            ["Thing"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["tagValue"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String | JsonSchemaType.Null,
+                        AllOf = [new OpenApiSchemaReference("Tag")],
+                        Default = JsonValue.Create("hello")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas);
+
+        Assert.Contains("public Tag? TagValue { get; init; } = Tag.Create(\"hello\");", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emit_DefaultOnPrimitiveAliasWithInlineTypeAliases_DoesNotWrapValue()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Tag"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String
+            },
+            ["Thing"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["tagValue"] = new OpenApiSchemaReference("Tag")
+                    {
+                        Default = JsonValue.Create("hello")
+                    }
+                }
+            }
+        };
+
+        string result = Generate(schemas, new GeneratorOptions
+        {
+            GenerateFileHeader = false,
+            Namespace = "TestModels",
+            InlinePrimitiveTypeAliases = true
+        });
+
+        Assert.Contains("public string TagValue { get; init; } = \"hello\";", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("Tag.Create(", result, StringComparison.Ordinal);
+    }
+
     #endregion
     #region Circular References
 
